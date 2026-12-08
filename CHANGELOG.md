@@ -6,6 +6,8 @@ All notable changes to Jelly are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-08
+
 ### Added
 
 - Discover, a tab next to Home (Alt+1 and Alt+2 switch between them; in a
@@ -288,7 +290,8 @@ The first release.
 - Releases for Linux (a tarball that uses the system's GTK, libadwaita and
   libmpv) and Windows (a folder that runs without installing anything).
 
-[Unreleased]: https://github.com/JoaoTRoxo/jelly/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/JoaoTRoxo/jelly/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/JoaoTRoxo/jelly/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/JoaoTRoxo/jelly/compare/v0.6.4...v0.7.0
 [0.6.4]: https://github.com/JoaoTRoxo/jelly/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/JoaoTRoxo/jelly/compare/v0.6.2...v0.6.3
