@@ -86,6 +86,7 @@ pub struct Found {
     pub first_air_date: Option<String>,
     pub poster_path: Option<String>,
     pub overview: Option<String>,
+    pub vote_average: Option<f64>,
     pub media_info: Option<MediaInfo>,
     /// TMDB's: only in details (not search results)
     pub keywords: Vec<Keyword>,
@@ -126,6 +127,19 @@ impl Found {
     /// 0 when Seerr knows nothing of it yet
     pub fn status(&self) -> i32 {
         self.media_info.as_ref().map_or(0, |m| m.status)
+    }
+
+    /// Whether it isn't downloaded, requested or blocklisted yet
+    pub fn not_in_library(&self) -> bool {
+        !self.title().is_empty()
+            && self.media_info.as_ref().is_none_or(|m| {
+                m.status <= 1 && !m.requests.iter().any(|r| matches!(r.status, 1 | 2))
+            })
+    }
+
+    /// Distinguishes movies and shows that share a TMDB id
+    pub fn key(&self) -> (bool, i64) {
+        (self.is_show(), self.id)
     }
 
     pub fn poster_url(&self) -> Option<String> {
@@ -439,6 +453,7 @@ impl Details {
             first_air_date: self.first_air_date.clone(),
             poster_path: self.poster_path.clone(),
             overview: self.overview.clone(),
+            vote_average: self.vote_average,
             media_info: self.media_info.clone(),
             keywords: self.keywords.clone(),
         }
@@ -697,6 +712,86 @@ impl Client {
             .into_iter()
             .filter(|f| matches!(f.media_type.as_str(), "movie" | "tv"))
             .collect())
+    }
+
+    /// Trending movies and shows that aren't in the library or requested yet
+    pub fn trending(&self, want: usize) -> Result<Vec<Found>> {
+        self.unowned_pages("/api/v1/discover/trending", None, want)
+    }
+
+    /// Popular movies that aren't in the library or requested yet
+    pub fn discover_movies(&self, want: usize) -> Result<Vec<Found>> {
+        self.unowned_pages("/api/v1/discover/movies", Some("movie"), want)
+    }
+
+    /// Popular shows that aren't in the library or requested yet
+    pub fn discover_shows(&self, want: usize) -> Result<Vec<Found>> {
+        self.unowned_pages("/api/v1/discover/tv", Some("tv"), want)
+    }
+
+    /// Movies or shows recommended from a TMDB title, not in the library yet
+    pub fn recommendations(
+        &self,
+        media_type: &str,
+        tmdb_id: i64,
+        want: usize,
+    ) -> Result<Vec<Found>> {
+        let kind = if media_type == "tv" { "tv" } else { "movie" };
+        self.unowned_pages(
+            &format!("/api/v1/{kind}/{tmdb_id}/recommendations"),
+            Some(kind),
+            want,
+        )
+    }
+
+    /// Fetch up to three pages of a discover/recommendations endpoint until
+    /// `want` unowned, unrequested movies/shows are collected
+    fn unowned_pages(
+        &self,
+        path: &str,
+        fallback_kind: Option<&str>,
+        want: usize,
+    ) -> Result<Vec<Found>> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Page {
+            #[serde(default)]
+            total_pages: u32,
+            #[serde(default)]
+            results: Vec<Found>,
+        }
+        const MAX_PAGES: u32 = 3;
+        let mut collected = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        for page_num in 1..=MAX_PAGES {
+            let reply: Result<Page> = self.get(&format!("{path}?page={page_num}"));
+            let page = match reply {
+                Ok(page) => page,
+                Err(Error::SignIn) => return Err(Error::SignIn),
+                Err(e) if page_num == 1 => return Err(e),
+                Err(_) => break,
+            };
+            for mut found in page.results {
+                if found.media_type.is_empty()
+                    && let Some(kind) = fallback_kind
+                {
+                    found.media_type = kind.to_string();
+                }
+                if matches!(found.media_type.as_str(), "movie" | "tv")
+                    && found.not_in_library()
+                    && seen.insert(found.key())
+                {
+                    collected.push(found);
+                    if collected.len() >= want {
+                        return Ok(collected);
+                    }
+                }
+            }
+            if page_num >= page.total_pages || page.total_pages == 0 {
+                break;
+            }
+        }
+        Ok(collected)
     }
 
     /// The requests on their way, latest first (only one's own, unless allowed

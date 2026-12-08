@@ -6,6 +6,22 @@ All notable changes to Jelly are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Discover recommendations on Home (from Seerr) for movies and shows not in
+  the library yet: Recommended for You (based on recent watch history),
+  Trending, Popular Movies, and Popular Shows, plus More Like This on Seerr
+  title pages. Click any title to view and request it, or right-click a card
+  to request it straight away.
+
+### Fixed
+
+- Signing out and switching to a different Jellyfin server now signs out of
+  the previous server's Seerr and clears its saved Seerr address, so the new
+  server no longer signs back into the old Seerr or shows its "On the Way"
+  requests. Signing out of Seerr on the search page now clears the saved
+  address and updates Home as well.
+
 ## [0.6.4] - 2026-11-26
 
 ### Fixed

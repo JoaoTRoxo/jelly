@@ -23,6 +23,38 @@ pub(super) fn ask_to_request(ctx: &Rc<Ctx>, details: &Details, then: Rc<dyn Fn()
     }
 }
 
+/// Look up `found` in Seerr (for a show's seasons and latest status) and ask to
+/// request it, running `then` once requested
+pub(super) fn quick_request(ctx: &Rc<Ctx>, found: &Found, then: Rc<dyn Fn()>) {
+    let Some(client) = client() else {
+        sign_in(ctx, None, None, then);
+        return;
+    };
+    let (c, kind, id) = (Rc::downgrade(ctx), found.media_type.clone(), found.id);
+    run(
+        client,
+        move |client| client.details(&kind, id),
+        move |result| {
+            let Some(ctx) = c.upgrade() else { return };
+            match result {
+                Ok(details) if details.can_request() => ask_to_request(&ctx, &details, then),
+                Ok(details) => {
+                    ctx.toast(&format!(
+                        "“{}” is already requested or in your library",
+                        details.found().title()
+                    ));
+                    then();
+                }
+                Err(seerr::Error::SignIn) => {
+                    session::clear_seerr();
+                    sign_in(&ctx, None, None, then);
+                }
+                Err(e) => ctx.toast(&e.to_string()),
+            }
+        },
+    );
+}
+
 fn confirm_movie(ctx: &Rc<Ctx>, details: &Details, then: Rc<dyn Fn()>) {
     let found = details.found();
     let overview: String = found
@@ -140,8 +172,14 @@ fn send(ctx: &Rc<Ctx>, found: &Found, seasons: Vec<i32>, then: Rc<dyn Fn()>) {
         move |result| {
             let Some(ctx) = c.upgrade() else { return };
             match result {
-                Ok(true) => ctx.toast(&format!("Requested “{title}”")),
-                Ok(false) => ctx.toast(&format!("Requested “{title}”: it needs approval")),
+                Ok(true) => {
+                    ctx.changed();
+                    ctx.toast(&format!("Requested “{title}”"));
+                }
+                Ok(false) => {
+                    ctx.changed();
+                    ctx.toast(&format!("Requested “{title}”: it needs approval"));
+                }
                 Err(seerr::Error::SignIn) => {
                     session::clear_seerr();
                     sign_in(&ctx, None, None, then);
@@ -166,18 +204,22 @@ pub fn sign_in(ctx: &Rc<Ctx>, problem: Option<&str>, url: Option<String>, then: 
         return;
     }
     // Not signed in before: look for Seerr next to the Jellyfin server first
-    let (c, server, problem) = (
+    let (c, server, user_id, problem) = (
         Rc::downgrade(ctx),
         account.server,
+        account.user_id,
         problem.map(String::from),
     );
     glib::spawn_future_local(async move {
         let fallback = seerr::default_url(&server);
+        let expected_server = server.clone();
         let found = gio::spawn_blocking(move || seerr::find(&server))
             .await
             .ok()
             .flatten();
-        if let Some(ctx) = c.upgrade() {
+        if let Some(ctx) = c.upgrade()
+            && ctx.is_session(&expected_server, &user_id)
+        {
             sign_in_dialog(&ctx, problem.as_deref(), found.unwrap_or(fallback), then);
         }
     });
@@ -212,18 +254,27 @@ fn sign_in_dialog(ctx: &Rc<Ctx>, problem: Option<&str>, url: String, then: Rc<dy
     dialog.set_close_response("cancel");
     let (c, entry) = (Rc::downgrade(ctx), password.clone());
     dialog.connect_response(Some("sign-in"), move |_, _| {
-        let (url, secret, user) = (
+        let (url, secret, user, server, user_id) = (
             address.text().trim().to_string(),
             entry.text().to_string(),
             account.user_name.clone(),
+            account.server.clone(),
+            account.user_id.clone(),
         );
         let (c, tried, then) = (c.clone(), url.clone(), then.clone());
         glib::spawn_future_local(async move {
             let result = gio::spawn_blocking(move || seerr::sign_in(&url, &user, &secret)).await;
             let Some(ctx) = c.upgrade() else { return };
+            if !ctx.is_session(&server, &user_id) {
+                if let Ok(Ok(client)) = result {
+                    gio::spawn_blocking(move || client.sign_out());
+                }
+                return;
+            }
             match result.unwrap_or_else(|_| Err(seerr::Error::Server("Internal error".into()))) {
                 Ok(client) => {
                     keep(client);
+                    ctx.changed();
                     ctx.toast("Signed in to Seerr");
                     then();
                 }
@@ -239,9 +290,10 @@ fn sign_in_dialog(ctx: &Rc<Ctx>, problem: Option<&str>, url: String, then: Rc<dy
 /// it too: at Seerr's last address, or wherever it's found next to the
 /// Jellyfin server. Quietly, as there may be no Seerr; if this doesn't work,
 /// the search page asks later.
-pub fn sign_in_too(ctx: &Rc<Ctx>, server: String, user: String, password: String) {
+pub fn sign_in_too(ctx: &Rc<Ctx>, server: String, user_id: String, user: String, password: String) {
     let saved = Some(session::settings().seerr_url).filter(|u| !u.is_empty());
     let c = Rc::downgrade(ctx);
+    let expected_server = server.clone();
     glib::spawn_future_local(async move {
         let result = gio::spawn_blocking(move || {
             let url = saved.or_else(|| seerr::find(&server))?;
@@ -250,9 +302,13 @@ pub fn sign_in_too(ctx: &Rc<Ctx>, server: String, user: String, password: String
         .await;
         let Some(ctx) = c.upgrade() else { return };
         match result {
-            Ok(Some(Ok(client))) => {
+            Ok(Some(Ok(client))) if ctx.is_session(&expected_server, &user_id) => {
                 keep(client);
                 ctx.toast("Signed in to Seerr too");
+                ctx.refresh_visible();
+            }
+            Ok(Some(Ok(client))) => {
+                gio::spawn_blocking(move || client.sign_out());
             }
             Ok(Some(Err(e))) => eprintln!("couldn't sign in to Seerr: {e}"),
             _ => {}

@@ -568,6 +568,41 @@ impl Client {
         Ok(list.items)
     }
 
+    /// Movies recently watched to the end, with their external IDs (TMDB…)
+    pub fn recently_played_movies(&self) -> Result<Vec<Item>> {
+        let list: ItemList = self.get(
+            "/Items",
+            &[
+                ("userId", &self.user_id),
+                ("recursive", "true"),
+                ("includeItemTypes", "Movie"),
+                ("isPlayed", "true"),
+                ("sortBy", "DatePlayed"),
+                ("sortOrder", "Descending"),
+                ("limit", "8"),
+                ("fields", "ProviderIds"),
+            ],
+        )?;
+        Ok(list.items)
+    }
+
+    /// Items by id with their external IDs (TMDB…), for recommendation seeds
+    pub fn items_with_provider_ids(&self, ids: &[String]) -> Result<Vec<Item>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let joined = ids.join(",");
+        let list: ItemList = self.get(
+            "/Items",
+            &[
+                ("userId", &self.user_id),
+                ("ids", &joined),
+                ("fields", "ProviderIds"),
+            ],
+        )?;
+        Ok(list.items)
+    }
+
     /// The movie or episode most recently watched to the end
     fn last_finished(&self) -> Result<Option<Item>> {
         let list: ItemList = self.get(

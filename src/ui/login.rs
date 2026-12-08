@@ -169,7 +169,7 @@ pub fn page(ctx: &Rc<Ctx>) -> adw::NavigationPage {
                 match result {
                     Ok(Ok(auth)) => {
                         if let Some(ctx) = weak.upgrade() {
-                            let name = auth.user.name.clone();
+                            let (user_id, name) = (auth.user.id.clone(), auth.user.name.clone());
                             ctx.sign_in(session::Session {
                                 server: server_url.clone(),
                                 user_id: auth.user.id,
@@ -177,7 +177,7 @@ pub fn page(ctx: &Rc<Ctx>) -> adw::NavigationPage {
                                 token: auth.access_token,
                             });
                             // Seerr signs in with the same account
-                            super::request::sign_in_too(&ctx, server_url, name, secret);
+                            super::request::sign_in_too(&ctx, server_url, user_id, name, secret);
                         }
                     }
                     Ok(Err(api::Error::Unauthorized)) => show("Wrong username or password", true),

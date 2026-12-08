@@ -143,7 +143,7 @@ impl DetailsPage {
             return;
         };
         if self.live.borrow().is_none() {
-            let (scroller, live) = build(details);
+            let (scroller, live) = build(&ctx, details);
             crate::ui::header_over_hero(&self.header, &scroller);
             self.stack.add_named(&scroller, Some("content"));
             self.stack.set_visible_child_name("content");
@@ -156,7 +156,7 @@ impl DetailsPage {
 }
 
 /// The page's content: what doesn't change, and the parts that do
-fn build(details: &Details) -> (gtk::ScrolledWindow, Live) {
+fn build(ctx: &Rc<Ctx>, details: &Details) -> (gtk::ScrolledWindow, Live) {
     let found = details.found();
     // Hero: backdrop, poster, and what it is (as on a library item's page)
     let sizer = gtk::Box::builder()
@@ -365,6 +365,7 @@ fn build(details: &Details) -> (gtk::ScrolledWindow, Live) {
     if !people.is_empty() {
         body.append(&cards::shelf("Cast", people, None));
     }
+    body.append(&more_like_this(ctx, &details.media_type, details.id));
 
     let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
     content.append(&overlay);
@@ -508,4 +509,39 @@ fn download_row(download: &seerr::Download, found: &Found) -> gtk::Widget {
         );
     }
     row.upcast()
+}
+
+/// Similar movies or shows not in the library yet, fetched once for this page
+fn more_like_this(ctx: &Rc<Ctx>, media_type: &str, tmdb_id: i64) -> gtk::Box {
+    let holder = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .visible(false)
+        .build();
+    let Some(client) = client() else {
+        return holder;
+    };
+    let (weak_holder, weak_ctx, kind) = (
+        holder.downgrade(),
+        Rc::downgrade(ctx),
+        media_type.to_string(),
+    );
+    run(
+        client,
+        move |c| c.recommendations(&kind, tmdb_id, 16),
+        move |result| {
+            let (Some(holder), Ok(items)) = (weak_holder.upgrade(), result) else {
+                return;
+            };
+            if items.is_empty() {
+                return;
+            }
+            let cards: Vec<_> = items
+                .into_iter()
+                .map(|found| super::discover::card(&weak_ctx, found, false))
+                .collect();
+            holder.append(&cards::shelf("More Like This", cards, None));
+            holder.set_visible(true);
+        },
+    );
+    holder
 }
