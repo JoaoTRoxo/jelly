@@ -1,467 +1,490 @@
-//! Recommendations on Home for movies and shows that aren't in the library
-//! yet, from Seerr: personalized from what you've watched, plus Trending,
-//! Popular Movies and Popular Shows. Clicking opens the title's page to
-//! inspect and request it; right-clicking lets you request it straight away.
+//! Discover, Home's second tab: movies and shows that aren't in the library
+//! yet, from Seerr. A carousel of what's trending; the All / Movies / Shows
+//! filter, with genres to browse; and shelves of picks from what's been
+//! watched, Trending, Popular, and Coming Soon. What it shows is kept for half
+//! an hour, so going back and forth between the tabs is instant and keeps
+//! where it's scrolled to.
 
-use super::dialogs::quick_request;
+use super::card::{card_subtitle, requestable_card};
+use super::recommend::{self, Discovered, Filter};
 use super::*;
-use crate::seerr::{self, Found};
+use crate::seerr::{self, Genre};
 use crate::ui::Ctx;
-use crate::ui::cards;
-use crate::{api, session};
+use crate::ui::cards::{self, Shape};
 use adw::prelude::*;
-use std::cmp::Reverse;
-use std::collections::{HashMap, HashSet};
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::{Rc, Weak};
+use std::time::{Duration, Instant};
 
-/// How many cards sit in each recommendation shelf (matching Jellyfin shelves)
-const SHELF_LIMIT: usize = 16;
-/// How many unowned titles to fetch per feed so shelves stay full after dedup
-const FETCH_TARGET: usize = 28;
-/// Maximum watched movies/shows used to seed "Recommended for You"
-const MAX_SEEDS: usize = 4;
+/// How long what Discover shows is kept before it's fetched again
+const KEEP_FOR: Duration = Duration::from_secs(30 * 60);
 
-struct Shelf {
-    title: &'static str,
-    show_kind: bool,
-    items: Vec<Found>,
+/// Which Seerr, and whether signed in to it: what Discover shows
+#[derive(Debug, Clone, PartialEq)]
+struct Account {
+    url: String,
+    signed_in: bool,
 }
 
-/// Recommendation shelves for Home, hidden when Seerr isn't signed in or has
-/// nothing to show. `watching` seeds personalized picks alongside recent watch
-/// history; `show_separator` places a divider above the section when library
-/// shelves appear above it.
-pub fn discover(ctx: &Rc<Ctx>, watching: Vec<api::Item>, show_separator: bool) -> gtk::Box {
-    let holder = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(26)
-        .visible(false)
-        .build();
-    let Some(seerr) = client() else {
-        return holder;
-    };
-    let jellyfin = ctx.client();
-    let (weak_holder, weak_ctx) = (holder.downgrade(), Rc::downgrade(ctx));
-    run(
-        seerr,
-        move |seerr| fetch_shelves(seerr, jellyfin.as_ref(), &watching),
-        move |result| {
-            let Some(holder) = weak_holder.upgrade() else {
-                return;
-            };
-            let shelves = match result {
-                Ok(shelves) if !shelves.is_empty() => shelves,
-                Err(seerr::Error::SignIn) => {
-                    session::clear_seerr();
-                    return;
-                }
-                _ => return,
-            };
-            holder.append(&section_header(show_separator));
-            for shelf in shelves {
-                let cards: Vec<_> = shelf
-                    .items
-                    .into_iter()
-                    .map(|found| card(&weak_ctx, found, shelf.show_kind))
-                    .collect();
-                holder.append(&cards::shelf(shelf.title, cards, None));
+impl Account {
+    /// Seerr's, when there's one: signed in, or its address known
+    fn now() -> Option<Account> {
+        match session::load_seerr() {
+            Some(s) => Some(Account {
+                url: s.url,
+                signed_in: true,
+            }),
+            None => {
+                let url = session::settings().seerr_url;
+                (!url.is_empty()).then_some(Account {
+                    url,
+                    signed_in: false,
+                })
             }
-            holder.set_visible(true);
-        },
-    );
-    holder
+        }
+    }
 }
 
-fn section_header(show_separator: bool) -> gtk::Box {
-    let section = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(16)
-        .margin_start(30)
-        .margin_end(30)
-        .build();
-    if show_separator {
-        section.append(
-            &gtk::Separator::builder()
-                .orientation(gtk::Orientation::Horizontal)
-                .margin_top(6)
+pub struct Discover {
+    ctx: Weak<Ctx>,
+    /// "content" (scrolling, with empty shelves while loading), "signed-out"
+    /// or "error"
+    pub root: gtk::Stack,
+    pub scroller: gtk::ScrolledWindow,
+    content: gtk::Box,
+    hero: gtk::Box,
+    filter_bar: gtk::Box,
+    genres: gtk::Box,
+    genre_pills: gtk::FlowBox,
+    shelves: gtk::Box,
+    filter: Cell<Filter>,
+    data: RefCell<Option<Rc<Discovered>>>,
+    loaded_at: Cell<Option<Instant>>,
+    loading: Cell<bool>,
+    /// Bumped by each load, so answers to older ones are dropped
+    generation: Cell<u64>,
+    /// The sign-in ended while loading
+    expired: Cell<bool>,
+    account: RefCell<Option<Account>>,
+    has_hero: Cell<bool>,
+    on_layout: RefCell<Option<Box<dyn Fn()>>>,
+}
+
+impl Discover {
+    pub fn new(ctx: &Rc<Ctx>) -> Rc<Discover> {
+        let hero = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        let (filter_bar, toggles) = filter_bar();
+        let genre_pills = gtk::FlowBox::builder()
+            .selection_mode(gtk::SelectionMode::None)
+            .row_spacing(8)
+            .column_spacing(8)
+            .max_children_per_line(30)
+            .margin_start(30)
+            .margin_end(30)
+            .build();
+        let genres = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(12)
+            .visible(false)
+            .build();
+        genres.append(
+            &gtk::Label::builder()
+                .label("Browse by Genre")
+                .xalign(0.0)
+                .css_classes(["shelf-title", "shelf-heading"])
                 .build(),
         );
-    }
-    let text = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(4)
-        .build();
-    text.append(
-        &gtk::Label::builder()
-            .label("Discover")
-            .xalign(0.0)
-            .css_classes(["title-2"])
-            .build(),
-    );
-    text.append(
-        &gtk::Label::builder()
-            .label("Not in your library yet — select a title to view or request")
-            .xalign(0.0)
-            .wrap(true)
-            .css_classes(["dim-label"])
-            .build(),
-    );
-    section.append(&text);
-    section
-}
-
-/// A clickable poster card for an unowned Seerr title, with a right-click menu
-/// to request it straight away or open its details page
-pub(super) fn card(ctx: &Weak<Ctx>, found: Found, show_kind: bool) -> gtk::Button {
-    let subtitle = card_subtitle(&found, show_kind);
-    let (card, _, _) = poster(&found, &subtitle);
-    let (c, f) = (ctx.clone(), found.clone());
-    card.connect_clicked(move |_| open_page(&c, &f));
-    let (c, f) = (ctx.clone(), found);
-    cards::attach_menu(&card, move || {
-        let mut entries: Vec<(String, Box<dyn Fn()>)> = Vec::new();
-        let (ctx_req, found_req) = (c.clone(), f.clone());
-        entries.push((
-            "Request".into(),
-            Box::new(move || {
-                if let Some(ctx) = ctx_req.upgrade() {
-                    let refresh = Rc::downgrade(&ctx);
-                    quick_request(
-                        &ctx,
-                        &found_req,
-                        Rc::new(move || {
-                            if let Some(ctx) = refresh.upgrade() {
-                                ctx.refresh_visible();
-                            }
-                        }),
-                    );
+        genres.append(&genre_pills);
+        let shelves = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(26)
+            .build();
+        let content = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(26)
+            .margin_bottom(32)
+            .build();
+        for part in [
+            hero.upcast_ref::<gtk::Widget>(),
+            filter_bar.upcast_ref(),
+            genres.upcast_ref(),
+            shelves.upcast_ref(),
+        ] {
+            content.append(part);
+        }
+        let scroller = gtk::ScrolledWindow::builder()
+            .child(&content)
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vexpand(true)
+            .build();
+        let root = gtk::Stack::new();
+        root.add_named(&scroller, Some("content"));
+        let this = Rc::new(Discover {
+            ctx: Rc::downgrade(ctx),
+            root,
+            scroller,
+            content,
+            hero,
+            filter_bar,
+            genres,
+            genre_pills,
+            shelves,
+            filter: Cell::new(Filter::All),
+            data: RefCell::default(),
+            loaded_at: Cell::new(None),
+            loading: Cell::new(false),
+            generation: Cell::new(0),
+            expired: Cell::new(false),
+            account: RefCell::new(Account::now()),
+            has_hero: Cell::new(false),
+            on_layout: RefCell::default(),
+        });
+        for (toggle, filter) in toggles {
+            let weak = Rc::downgrade(&this);
+            toggle.connect_toggled(move |toggle| {
+                if let Some(this) = weak.upgrade().filter(|_| toggle.is_active()) {
+                    this.filter.set(filter);
+                    this.fill();
                 }
-            }),
-        ));
-        let (ctx_open, found_open) = (c.clone(), f.clone());
-        entries.push((
-            "More Info".into(),
-            Box::new(move || open_page(&ctx_open, &found_open)),
-        ));
-        entries
-    });
-    card
-}
+            });
+        }
+        let weak = Rc::downgrade(&this);
+        this.scroller.vadjustment().connect_value_changed(move |_| {
+            if let Some(this) = weak.upgrade() {
+                this.layout_changed();
+            }
+        });
+        this
+    }
 
-fn card_subtitle(found: &Found, show_kind: bool) -> String {
-    let mut parts: Vec<String> = Vec::new();
-    if let Some(year) = found.year() {
-        parts.push(year.to_string());
+    /// Whether there's a Seerr to discover with: signed in, or its address known
+    pub fn available() -> bool {
+        Account::now().is_some()
     }
-    if show_kind {
-        parts.push(if found.is_show() { "Show" } else { "Movie" }.into());
-    }
-    if let Some(score) = found.vote_average.filter(|s| *s > 0.0) {
-        parts.push(format!("★ {score:.1}"));
-    }
-    parts.join(" · ")
-}
 
-fn fetch_shelves(
-    seerr: &seerr::Client,
-    jellyfin: Option<&api::Client>,
-    watching: &[api::Item],
-) -> seerr::Result<Vec<Shelf>> {
-    let seeds = jellyfin
-        .map(|j| watch_seeds(j, watching))
-        .unwrap_or_default();
-    let (for_you, trending, movies, shows) = std::thread::scope(|scope| {
-        let s1 = seerr.clone();
-        let personal = scope.spawn(move || fetch_personal(&s1, &seeds));
-        let s2 = seerr.clone();
-        let trending = scope.spawn(move || s2.trending(FETCH_TARGET));
-        let s3 = seerr.clone();
-        let movies = scope.spawn(move || s3.discover_movies(FETCH_TARGET));
-        let s4 = seerr.clone();
-        let shows = scope.spawn(move || s4.discover_shows(FETCH_TARGET));
-        (
-            personal.join().unwrap_or(Ok(Vec::new())),
-            trending.join().unwrap_or(Ok(Vec::new())),
-            movies.join().unwrap_or(Ok(Vec::new())),
-            shows.join().unwrap_or(Ok(Vec::new())),
-        )
-    });
-    for result in [&for_you, &trending, &movies, &shows] {
-        if let Err(seerr::Error::SignIn) = result {
-            return Err(seerr::Error::SignIn);
+    /// Whether a carousel's at the top, under the header bar
+    pub fn has_hero(&self) -> bool {
+        self.has_hero.get() && self.root.visible_child_name().as_deref() == Some("content")
+    }
+
+    /// Whether anything's scrolled under the header bar
+    pub fn scrolled(&self) -> bool {
+        self.root.visible_child_name().as_deref() == Some("content")
+            && self.scroller.vadjustment().value() > 0.0
+    }
+
+    /// Call `f` when `has_hero` or `scrolled` may have changed
+    pub fn connect_layout(&self, f: impl Fn() + 'static) {
+        *self.on_layout.borrow_mut() = Some(Box::new(f));
+    }
+
+    fn layout_changed(&self) {
+        if let Some(f) = self.on_layout.borrow().as_ref() {
+            f();
         }
     }
-    Ok(build_shelves(
-        for_you.unwrap_or_default(),
-        trending.unwrap_or_default(),
-        movies.unwrap_or_default(),
-        shows.unwrap_or_default(),
-    ))
-}
 
-fn fetch_personal(
-    seerr: &seerr::Client,
-    seeds: &[(&'static str, i64)],
-) -> seerr::Result<Vec<Found>> {
-    if seeds.is_empty() {
-        return Ok(Vec::new());
+    fn set_hero(&self, has_hero: bool) {
+        self.has_hero.set(has_hero);
+        self.content.set_margin_top(if has_hero { 0 } else { 12 });
+        self.layout_changed();
     }
-    let mut lists = Vec::new();
-    let mut exclude = HashSet::new();
-    for &(kind, id) in seeds {
-        exclude.insert((kind == "tv", id));
-        match seerr.recommendations(kind, id, SHELF_LIMIT) {
-            Ok(items) => lists.push(items),
-            Err(seerr::Error::SignIn) => return Err(seerr::Error::SignIn),
-            // One bad or obscure TMDB id shouldn't drop the rest
-            Err(_) => {}
+
+    fn show_child(&self, name: &str) {
+        self.root.set_visible_child_name(name);
+        self.layout_changed();
+    }
+
+    /// Start over if Seerr's account changed (signed in or out, another Seerr)
+    pub fn sync(&self) {
+        let now = Account::now();
+        if *self.account.borrow() != now {
+            *self.account.borrow_mut() = now;
+            self.reset();
         }
     }
-    Ok(merge_recommendations(&lists, &exclude, SHELF_LIMIT))
-}
 
-/// Up to `MAX_SEEDS` recently watched movies and shows (by TMDB id) to seed
-/// personalized recommendations
-fn watch_seeds(jellyfin: &api::Client, watching: &[api::Item]) -> Vec<(&'static str, i64)> {
-    let mut movie_tmdb = Vec::new();
-    let mut lookup_ids = Vec::new();
-    let mut seen_ids = HashSet::new();
-    for item in watching {
-        let id = match item.kind.as_str() {
-            "Movie" => Some(&item.id),
-            "Episode" => item.series_id.as_ref(),
-            _ => None,
+    fn reset(&self) {
+        self.generation.set(self.generation.get() + 1);
+        self.loading.set(false);
+        *self.data.borrow_mut() = None;
+        self.loaded_at.set(None);
+        crate::ui::clear(&self.hero);
+        crate::ui::clear(&self.shelves);
+        self.scroller.vadjustment().set_value(0.0);
+        self.set_hero(false);
+    }
+
+    /// On screen: show what there is, fetching it again when `force`d or
+    /// once it's older than `KEEP_FOR`
+    pub fn show(self: &Rc<Self>, force: bool) {
+        self.sync();
+        let signed_in = self.account.borrow().as_ref().map(|a| a.signed_in);
+        match signed_in {
+            None => {}
+            Some(false) => self.show_signed_out(),
+            Some(true) => {
+                let stale = self
+                    .loaded_at
+                    .get()
+                    .is_none_or(|at| at.elapsed() > KEEP_FOR);
+                if force || (stale && !self.loading.get()) {
+                    self.load();
+                }
+            }
+        }
+    }
+
+    /// Fetch it in the background, if it isn't yet, to show it straight away
+    pub fn warm(self: &Rc<Self>) {
+        self.sync();
+        let signed_in = self.account.borrow().as_ref().is_some_and(|a| a.signed_in);
+        if signed_in && self.data.borrow().is_none() && !self.loading.get() {
+            self.load();
+        }
+    }
+
+    fn load(self: &Rc<Self>) {
+        let Some(seerr) = client() else {
+            self.show_signed_out();
+            return;
         };
-        if let Some(id) = id
-            && seen_ids.insert(id.clone())
-        {
-            lookup_ids.push(id.clone());
+        let generation = self.generation.get() + 1;
+        self.generation.set(generation);
+        self.loading.set(true);
+        if self.data.borrow().is_none() {
+            self.show_skeleton();
         }
-    }
-    if let Ok(played_movies) = jellyfin.recently_played_movies() {
-        for movie in played_movies {
-            if let Some(tmdb) = movie.tmdb_id()
-                && !movie_tmdb.contains(&tmdb)
-            {
-                movie_tmdb.push(tmdb);
-            }
-        }
-    }
-    if let Ok(episodes) = jellyfin.recently_played_episodes() {
-        for ep in episodes {
-            if let Some(series_id) = ep.series_id
-                && seen_ids.insert(series_id.clone())
-            {
-                lookup_ids.push(series_id);
-                if lookup_ids.len() >= 10 {
-                    break;
+        let jellyfin = self.ctx.upgrade().and_then(|c| c.client());
+        let this = Rc::downgrade(self);
+        run(
+            seerr,
+            move |seerr| recommend::fetch(seerr, jellyfin.as_ref()),
+            move |result| {
+                let Some(this) = this.upgrade() else { return };
+                if this.generation.get() != generation {
+                    return; // started over since
                 }
-            }
-        }
-    }
-    let mut watching_movies = Vec::new();
-    let mut show_tmdb = Vec::new();
-    if let Ok(items) = jellyfin.items_with_provider_ids(&lookup_ids) {
-        let by_id: HashMap<&str, &api::Item> = items.iter().map(|i| (i.id.as_str(), i)).collect();
-        for id in &lookup_ids {
-            let Some(item) = by_id.get(id.as_str()) else {
-                continue;
-            };
-            let Some(tmdb) = item.tmdb_id() else { continue };
-            match item.kind.as_str() {
-                "Movie" if !watching_movies.contains(&tmdb) => watching_movies.push(tmdb),
-                "Series" if !show_tmdb.contains(&tmdb) => show_tmdb.push(tmdb),
-                _ => {}
-            }
-        }
-    }
-    for tmdb in movie_tmdb {
-        if !watching_movies.contains(&tmdb) {
-            watching_movies.push(tmdb);
-        }
-    }
-    pick_seeds(watching_movies, show_tmdb, MAX_SEEDS)
-}
-
-/// Pick up to `limit` seeds, balancing movies and shows when both exist
-fn pick_seeds(movies: Vec<i64>, shows: Vec<i64>, limit: usize) -> Vec<(&'static str, i64)> {
-    let mut m = movies.into_iter();
-    let mut s = shows.into_iter();
-    let mut picks = Vec::with_capacity(limit);
-    while picks.len() < limit {
-        let before = picks.len();
-        if let Some(id) = m.next() {
-            picks.push(("movie", id));
-        }
-        if picks.len() < limit
-            && let Some(id) = s.next()
-        {
-            picks.push(("tv", id));
-        }
-        if picks.len() == before {
-            break;
-        }
-    }
-    picks
-}
-
-/// Merge recommendations from several watched titles: titles recommended by
-/// more than one watched item come first, and the rest interleave across seeds
-fn merge_recommendations(
-    lists: &[Vec<Found>],
-    exclude: &HashSet<(bool, i64)>,
-    limit: usize,
-) -> Vec<Found> {
-    let mut scores: HashMap<(bool, i64), (usize, usize, usize, Found)> = HashMap::new();
-    for (seed_idx, list) in lists.iter().enumerate() {
-        for (rank, found) in list.iter().enumerate() {
-            let key = found.key();
-            if exclude.contains(&key) || !found.not_in_library() {
-                continue;
-            }
-            scores
-                .entry(key)
-                .and_modify(|(count, best_rank, best_seed, _)| {
-                    *count += 1;
-                    if (rank, seed_idx) < (*best_rank, *best_seed) {
-                        *best_rank = rank;
-                        *best_seed = seed_idx;
+                this.loading.set(false);
+                match result {
+                    Ok(data) => this.show_data(data),
+                    Err(seerr::Error::SignIn) => {
+                        session::clear_seerr();
+                        this.expired.set(true);
+                        *this.account.borrow_mut() = Account::now();
+                        this.reset();
+                        this.show_signed_out();
                     }
-                })
-                .or_insert_with(|| (1, rank, seed_idx, found.clone()));
-        }
+                    // Keep showing what's there
+                    Err(e) if this.data.borrow().is_some() => {
+                        if let Some(ctx) = this.ctx.upgrade() {
+                            ctx.toast(&e.to_string());
+                        }
+                    }
+                    Err(e) => this.show_error(&e.to_string()),
+                }
+            },
+        );
     }
-    let mut ranked: Vec<_> = scores.into_values().collect();
-    ranked.sort_by_key(|(count, rank, seed_idx, _)| (Reverse(*count), *rank, *seed_idx));
-    ranked
-        .into_iter()
-        .take(limit)
-        .map(|(_, _, _, found)| found)
+
+    /// Shelves of empty cards, while it loads
+    fn show_skeleton(&self) {
+        crate::ui::clear(&self.hero);
+        crate::ui::clear(&self.shelves);
+        self.filter_bar.set_visible(false);
+        self.genres.set_visible(false);
+        for title in ["Trending", "Popular Movies", "Popular Shows"] {
+            self.shelves
+                .append(&cards::skeleton_shelf(title, Shape::Poster, 10));
+        }
+        self.set_hero(false);
+        self.show_child("content");
+    }
+
+    fn show_data(self: &Rc<Self>, data: Discovered) {
+        self.expired.set(false);
+        let data = Rc::new(data);
+        *self.data.borrow_mut() = Some(data.clone());
+        self.loaded_at.set(Some(Instant::now()));
+        crate::ui::clear(&self.hero);
+        let items = recommend::hero(&data);
+        if !items.is_empty() {
+            self.hero
+                .append(&hero::carousel(&self.ctx, &items, &genre_names(&data)));
+        }
+        self.filter_bar.set_visible(true);
+        self.set_hero(!items.is_empty());
+        self.fill();
+        self.show_child("content");
+    }
+
+    /// The shelves and genres for the filter
+    fn fill(self: &Rc<Self>) {
+        let Some(data) = self.data.borrow().clone() else {
+            return;
+        };
+        crate::ui::clear(&self.shelves);
+        for shelf in recommend::shelves(&data, self.filter.get()) {
+            let cards: Vec<gtk::Widget> = shelf
+                .picks
+                .into_iter()
+                .map(|pick| {
+                    let subtitle = card_subtitle(&pick.found, shelf.show_kind, shelf.dated);
+                    requestable_card(&self.ctx, pick.found, &subtitle, pick.reason)
+                })
+                .collect();
+            self.shelves
+                .append(&cards::shelf(&shelf.title, cards, None));
+        }
+        if self.shelves.first_child().is_none() {
+            self.shelves.append(
+                &gtk::Label::builder()
+                    .label("Nothing new to discover here right now")
+                    .xalign(0.0)
+                    .margin_start(30)
+                    .css_classes(["dim-label"])
+                    .build(),
+            );
+        }
+        self.fill_genres(&data);
+    }
+
+    fn fill_genres(&self, data: &Discovered) {
+        let (kind, genres) = match self.filter.get() {
+            Filter::All => {
+                self.genres.set_visible(false);
+                return;
+            }
+            Filter::Movies => ("movie", &data.movie_genres),
+            Filter::Shows => ("tv", &data.tv_genres),
+        };
+        self.genre_pills.remove_all();
+        for genre in genres {
+            let button = gtk::Button::builder()
+                .label(genre.name.as_str())
+                .css_classes(["genre-pill"])
+                .build();
+            let (c, g) = (self.ctx.clone(), genre.clone());
+            button.connect_clicked(move |_| open_genre(&c, kind, &g));
+            self.genre_pills.append(&button);
+            // The button takes the focus, not the box around it
+            if let Some(child) = button.parent() {
+                child.set_focusable(false);
+            }
+        }
+        self.genres.set_visible(!genres.is_empty());
+    }
+
+    fn show_signed_out(self: &Rc<Self>) {
+        if let Some(old) = self.root.child_by_name("signed-out") {
+            self.root.remove(&old);
+        }
+        let (title, description) = if self.expired.get() {
+            (
+                "Your Seerr sign-in ended",
+                "Sign in to Seerr again to find movies and shows that aren't in your library yet, and request them.",
+            )
+        } else {
+            (
+                "Find Something New",
+                "Find movies and shows that aren't in your library yet, and request them through Seerr.",
+            )
+        };
+        let button = gtk::Button::builder()
+            .label("Sign In to Seerr")
+            .css_classes(["pill", "suggested-action"])
+            .halign(gtk::Align::Center)
+            .build();
+        let c = self.ctx.clone();
+        button.connect_clicked(move |_| {
+            let Some(ctx) = c.upgrade() else { return };
+            // Home and Discover both change: On the Way, and this
+            let w = Rc::downgrade(&ctx);
+            sign_in(
+                &ctx,
+                None,
+                None,
+                Rc::new(move || {
+                    if let Some(ctx) = w.upgrade() {
+                        ctx.refresh_visible();
+                    }
+                }),
+            );
+        });
+        let status = adw::StatusPage::builder()
+            .icon_name("jelly-discover-symbolic")
+            .title(title)
+            .description(description)
+            .child(&button)
+            .vexpand(true)
+            .build();
+        self.root.add_named(&status, Some("signed-out"));
+        self.set_hero(false);
+        self.show_child("signed-out");
+    }
+
+    fn show_error(self: &Rc<Self>, message: &str) {
+        if let Some(old) = self.root.child_by_name("error") {
+            self.root.remove(&old);
+        }
+        let weak = Rc::downgrade(self);
+        let page = crate::ui::error_page(message, move || {
+            if let Some(this) = weak.upgrade() {
+                this.show(true);
+            }
+        });
+        self.root.add_named(&page, Some("error"));
+        self.set_hero(false);
+        self.show_child("error");
+    }
+}
+
+/// All | Movies | Shows, as linked toggle buttons, and what each shows
+fn filter_bar() -> (gtk::Box, [(gtk::ToggleButton, Filter); 3]) {
+    let bar = gtk::Box::builder()
+        .css_classes(["linked", "discover-filter"])
+        .halign(gtk::Align::Start)
+        .margin_start(30)
+        .margin_end(30)
+        .visible(false)
+        .build();
+    let all = gtk::ToggleButton::builder()
+        .label("All")
+        .active(true)
+        .build();
+    let movies = gtk::ToggleButton::builder()
+        .label("Movies")
+        .group(&all)
+        .build();
+    let shows = gtk::ToggleButton::builder()
+        .label("Shows")
+        .group(&all)
+        .build();
+    for toggle in [&all, &movies, &shows] {
+        bar.append(toggle);
+    }
+    (
+        bar,
+        [
+            (all, Filter::All),
+            (movies, Filter::Movies),
+            (shows, Filter::Shows),
+        ],
+    )
+}
+
+/// Each genre's name, by its id
+fn genre_names(data: &Discovered) -> HashMap<i64, String> {
+    data.movie_genres
+        .iter()
+        .chain(&data.tv_genres)
+        .map(|g| (g.id, g.name.clone()))
         .collect()
 }
 
-/// Arrange the recommendation shelves in priority order, showing each title at
-/// most once across them
-fn build_shelves(
-    for_you: Vec<Found>,
-    trending: Vec<Found>,
-    movies: Vec<Found>,
-    shows: Vec<Found>,
-) -> Vec<Shelf> {
-    let mut seen = HashSet::new();
-    let sources = [
-        ("Recommended for You", true, for_you),
-        ("Trending", true, trending),
-        ("Popular Movies", false, movies),
-        ("Popular Shows", false, shows),
-    ];
-    let mut shelves = Vec::new();
-    for (title, show_kind, items) in sources {
-        let unique: Vec<Found> = items
-            .into_iter()
-            .filter(|f| f.not_in_library() && seen.insert(f.key()))
-            .take(SHELF_LIMIT)
-            .collect();
-        if !unique.is_empty() {
-            shelves.push(Shelf {
-                title,
-                show_kind,
-                items: unique,
-            });
-        }
-    }
-    shelves
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn found(kind: &str, id: i64, title: &str) -> Found {
-        Found {
-            id,
-            media_type: kind.into(),
-            title: (kind == "movie").then(|| title.into()),
-            name: (kind == "tv").then(|| title.into()),
-            ..Default::default()
-        }
-    }
-
-    #[test]
-    fn picks_balanced_movie_and_show_seeds() {
-        assert_eq!(
-            pick_seeds(vec![1, 2, 3], vec![10, 20, 30], 4),
-            vec![("movie", 1), ("tv", 10), ("movie", 2), ("tv", 20)]
-        );
-        assert_eq!(
-            pick_seeds(vec![1], vec![10, 20, 30, 40], 4),
-            vec![("movie", 1), ("tv", 10), ("tv", 20), ("tv", 30)]
-        );
-        assert_eq!(
-            pick_seeds(Vec::new(), vec![10, 20], 4),
-            vec![("tv", 10), ("tv", 20)]
-        );
-    }
-
-    #[test]
-    fn merges_recommendations_preferring_shared_picks_and_excluding_seeds() {
-        let a = vec![
-            found("movie", 1, "Seed Itself"),
-            found("movie", 2, "First A"),
-            found("movie", 3, "Shared"),
-        ];
-        let b = vec![
-            found("movie", 4, "First B"),
-            found("movie", 3, "Shared"),
-            found("movie", 5, "Second B"),
-        ];
-        let exclude = HashSet::from([(false, 1)]);
-        let merged = merge_recommendations(&[a, b], &exclude, 10);
-        let ids: Vec<i64> = merged.iter().map(|f| f.id).collect();
-        // Shared (id 3) ranks first, then interleaved by rank across seeds; seed 1 excluded
-        assert_eq!(ids, [3, 4, 2, 5]);
-    }
-
-    #[test]
-    fn deduplicates_across_shelves_and_drops_empty_ones() {
-        let for_you = vec![found("movie", 1, "Dune"), found("tv", 1, "Severance")];
-        let trending = vec![
-            found("movie", 1, "Dune"),
-            found("movie", 2, "Arrival"),
-            found("tv", 1, "Severance"),
-        ];
-        let movies = vec![
-            found("movie", 2, "Arrival"),
-            found("movie", 3, "Interstellar"),
-        ];
-        let shows = vec![found("tv", 1, "Severance")];
-        let shelves = build_shelves(for_you, trending, movies, shows);
-        let summary: Vec<(&str, Vec<i64>)> = shelves
-            .iter()
-            .map(|s| (s.title, s.items.iter().map(|f| f.id).collect()))
-            .collect();
-        assert_eq!(
-            summary,
-            vec![
-                ("Recommended for You", vec![1, 1]),
-                ("Trending", vec![2]),
-                ("Popular Movies", vec![3]),
-            ]
-        );
-    }
-
-    #[test]
-    fn formats_card_subtitles() {
-        let mut movie = found("movie", 1, "Arrival");
-        movie.release_date = Some("2016-11-11".into());
-        movie.vote_average = Some(7.64);
-        assert_eq!(card_subtitle(&movie, true), "2016 · Movie · ★ 7.6");
-        assert_eq!(card_subtitle(&movie, false), "2016 · ★ 7.6");
-
-        let mut show = found("tv", 2, "New Show");
-        show.first_air_date = Some("2026-04-01".into());
-        show.vote_average = Some(0.0);
-        assert_eq!(card_subtitle(&show, true), "2026 · Show");
-        assert_eq!(card_subtitle(&show, false), "2026");
+fn open_genre(ctx: &Weak<Ctx>, kind: &'static str, genre: &Genre) {
+    if let Some(ctx) = ctx.upgrade() {
+        ctx.nav.push(&genre::page(&ctx, kind, genre));
     }
 }

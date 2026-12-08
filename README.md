@@ -34,7 +34,7 @@ picture and sound exactly as they are.
   end
 - **Requests** through [Seerr](https://github.com/seerr-team/seerr)
   (Jellyseerr or Overseerr) for what isn't in the library yet, with how its
-  download is going
+  download is going, and a **Discover** tab of what to watch next
 - **A command line** for keyboard shortcuts and launchers
 
 ## Install
@@ -102,7 +102,9 @@ from a device that's signed in.
 | Key | |
 | --- | --- |
 | Ctrl+F | Search |
-| F5 | Reload the page |
+| F5 | Reload the page (on Home, the tab) |
+| Alt+1 / Alt+2 | Home / Discover |
+| Menu, Shift+F10 | A card's menu |
 | Space, K, click | Pause |
 | ← / → | Back / forward 5 s |
 | J / L | Back / forward 10 s |
@@ -121,13 +123,21 @@ episode's countdown starts at the end of the video.
 ### Requests
 
 What the search finds through Seerr that isn't in the library shows under
-the library's results: click a movie to request it, or a show to pick its
-seasons. Signing in to Jelly with your password signs in to Seerr too, if
-it's found; otherwise sign in there with your Jellyfin password, once. Jelly
-keeps Seerr's session, not the password. It looks for Seerr at `requests.`,
-`request.`, `seerr.`, `jellyseerr.` or `overseerr.` on your server's domain,
-then on the Jellyfin machine at port 5055, and the sign-in dialog can change
-that.
+the library's results. A title's **＋** requests it (a movie after a yes, a
+show after picking its seasons) and turns into a gold **Requested**; the
+title itself opens its page. Signing in to Jelly with your password signs in
+to Seerr too, if it's found; otherwise sign in from Home's menu or the
+Discover tab with your Jellyfin password, once. Jelly keeps Seerr's session,
+not the password. It looks for Seerr at `requests.`, `request.`, `seerr.`,
+`jellyseerr.` or `overseerr.` on your server's domain, then on the Jellyfin
+machine at port 5055, and the sign-in dialog can change that.
+
+**Discover**, the tab next to Home (Alt+2; Alt+1 goes back), is there once
+Jelly knows of a Seerr. It shows what isn't in the library yet: a carousel
+of what's trending, Top Picks for You and Because You Watched … from what
+you've watched lately, then Trending, Popular Movies, Popular Shows and
+Coming Soon. All, Movies and Shows narrow it down, and the last two add
+genres to browse. It's kept for half an hour; F5 fetches it again.
 
 What's on its way shows under **On the Way** on Home and at the top of the
 library it'll land in (anime in a library named "Anime", if there is one),

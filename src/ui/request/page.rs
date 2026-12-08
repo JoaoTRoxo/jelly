@@ -1,6 +1,7 @@
 //! A movie's or show's page from Seerr: what it is, where its request is at,
 //! how its downloads are going, and its cast.
 
+use super::card::{card_subtitle, requestable_card};
 use super::dialogs::ask_to_request;
 use super::*;
 use crate::seerr::{self, Details, Found};
@@ -27,12 +28,21 @@ struct DetailsPage {
     id: i64,
     stack: gtk::Stack,
     header: adw::HeaderBar,
+    /// Why it was recommended ("Because you watched …"), if it was
+    reason: Option<String>,
     live: RefCell<Option<Live>>,
 }
 
 /// A movie's or show's page from Seerr (`media_type`: movie or tv): what it
-/// is, where its request is at and how its downloads are going, and its cast
-pub fn page(ctx: &Rc<Ctx>, media_type: &str, tmdb_id: i64, title: &str) -> adw::NavigationPage {
+/// is, where its request is at and how its downloads are going, and its cast.
+/// `reason`: why it was recommended, when it was.
+pub fn page(
+    ctx: &Rc<Ctx>,
+    media_type: &str,
+    tmdb_id: i64,
+    title: &str,
+    reason: Option<&str>,
+) -> adw::NavigationPage {
     let stack = gtk::Stack::new();
     stack.add_named(&crate::ui::loading(), Some("loading"));
     let header = adw::HeaderBar::builder().show_title(false).build();
@@ -52,6 +62,7 @@ pub fn page(ctx: &Rc<Ctx>, media_type: &str, tmdb_id: i64, title: &str) -> adw::
         id: tmdb_id,
         stack,
         header,
+        reason: reason.map(String::from),
         live: RefCell::default(),
     });
     // Up to date whenever it's shown (back from the library), and every half
@@ -143,7 +154,7 @@ impl DetailsPage {
             return;
         };
         if self.live.borrow().is_none() {
-            let (scroller, live) = build(&ctx, details);
+            let (scroller, live) = build(&ctx, details, self.reason.as_deref());
             crate::ui::header_over_hero(&self.header, &scroller);
             self.stack.add_named(&scroller, Some("content"));
             self.stack.set_visible_child_name("content");
@@ -155,10 +166,101 @@ impl DetailsPage {
     }
 }
 
-/// The page's content: what doesn't change, and the parts that do
-fn build(ctx: &Rc<Ctx>, details: &Details) -> (gtk::ScrolledWindow, Live) {
-    let found = details.found();
-    // Hero: backdrop, poster, and what it is (as on a library item's page)
+/// The page's content: what doesn't change, and the parts that do. `reason`:
+/// why it was recommended, if it was.
+fn build(ctx: &Rc<Ctx>, details: &Details, reason: Option<&str>) -> (gtk::ScrolledWindow, Live) {
+    let (hero, text) = hero(details);
+    text.append(
+        &gtk::Label::builder()
+            .label(details.found().title())
+            .xalign(0.0)
+            .wrap(true)
+            .css_classes(["hero-title"])
+            .build(),
+    );
+    if let Some(meta) = meta_line(details) {
+        text.append(&meta);
+    }
+    if let Some(reason) = reason {
+        text.append(
+            &gtk::Label::builder()
+                .label(reason)
+                .xalign(0.0)
+                .wrap(true)
+                .css_classes(["dim-label", "recommend-reason"])
+                .build(),
+        );
+    }
+    // Where its request is at
+    let state = gtk::Label::builder()
+        .xalign(0.0)
+        .css_classes(["heading"])
+        .build();
+    let bar = gtk::ProgressBar::builder()
+        .css_classes(["request-progress"])
+        .visible(false)
+        .build();
+    let status = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(6)
+        .width_request(320)
+        .halign(gtk::Align::Start)
+        .build();
+    status.append(&state);
+    status.append(&bar);
+    text.append(&status);
+    if let Some(next) = next_episode_line(details) {
+        text.append(&next);
+    }
+    if let Some(tagline) = details.tagline.as_deref().filter(|t| !t.is_empty()) {
+        text.append(
+            &gtk::Label::builder()
+                .label(tagline)
+                .xalign(0.0)
+                .wrap(true)
+                .css_classes(["tagline"])
+                .build(),
+        );
+    }
+    if let Some(overview) = details.overview.as_deref().filter(|o| !o.is_empty()) {
+        text.append(
+            &gtk::Label::builder()
+                .label(overview)
+                .xalign(0.0)
+                .wrap(true)
+                .lines(5)
+                .ellipsize(gtk::pango::EllipsizeMode::End)
+                .max_width_chars(110)
+                .build(),
+        );
+    }
+    let actions = gtk::Box::builder().spacing(10).margin_top(8).build();
+    text.append(&actions);
+
+    let (body, downloads, list) = body(ctx, details);
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    content.append(&hero);
+    content.append(&body);
+    let scroller = gtk::ScrolledWindow::builder()
+        .child(&content)
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vexpand(true)
+        .build();
+    (
+        scroller,
+        Live {
+            state,
+            bar,
+            actions,
+            downloads,
+            list,
+        },
+    )
+}
+
+/// The hero: backdrop, poster, and a column for what it is (as on a library
+/// item's page)
+fn hero(details: &Details) -> (gtk::Overlay, gtk::Box) {
     let sizer = gtk::Box::builder()
         .hexpand(true)
         .css_classes(["hero"])
@@ -186,7 +288,7 @@ fn build(ctx: &Rc<Ctx>, details: &Details) -> (gtk::ScrolledWindow, Live) {
         .margin_top(72)
         .build();
     let (art, picture) = cards::frame(200, 300);
-    match found.poster_url() {
+    match details.found().poster_url() {
         Some(url) => images::set_public(&picture, url),
         None => art.add_overlay(
             &gtk::Image::builder()
@@ -197,23 +299,22 @@ fn build(ctx: &Rc<Ctx>, details: &Details) -> (gtk::ScrolledWindow, Live) {
         ),
     }
     info.append(&art);
-
     let text = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(10)
         .valign(gtk::Align::End)
         .hexpand(true)
         .build();
-    text.append(
-        &gtk::Label::builder()
-            .label(found.title())
-            .xalign(0.0)
-            .wrap(true)
-            .css_classes(["hero-title"])
-            .build(),
-    );
+    info.append(&text);
+    overlay.add_overlay(&info);
+    overlay.set_measure_overlay(&info, true);
+    (overlay, text)
+}
+
+/// "2024  ·  ★ 8.1  ·  2 h 46 min  ·  Drama, Science Fiction"
+fn meta_line(details: &Details) -> Option<gtk::Label> {
     let mut meta: Vec<String> = Vec::new();
-    meta.extend(found.year().map(String::from));
+    meta.extend(details.found().year().map(String::from));
     if let Some(score) = details.vote_average.filter(|s| *s > 0.0) {
         meta.push(format!("★ {score:.1}"));
     }
@@ -236,83 +337,34 @@ fn build(ctx: &Rc<Ctx>, details: &Details) -> (gtk::ScrolledWindow, Live) {
                 .join(", "),
         );
     }
-    if !meta.is_empty() {
-        text.append(
-            &gtk::Label::builder()
-                .label(meta.join("  ·  "))
-                .xalign(0.0)
-                .css_classes(["dim-label"])
-                .build(),
-        );
-    }
-    // Where its request is at
-    let state = gtk::Label::builder()
-        .xalign(0.0)
-        .css_classes(["heading"])
-        .build();
-    let bar = gtk::ProgressBar::builder()
-        .css_classes(["request-progress"])
-        .visible(false)
-        .build();
-    let status = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(6)
-        .width_request(320)
-        .halign(gtk::Align::Start)
-        .build();
-    status.append(&state);
-    status.append(&bar);
-    text.append(&status);
-    if let Some(next) = &details.next_episode_to_air {
-        let when = next
-            .air_date
-            .as_deref()
-            .and_then(|d| glib::DateTime::from_iso8601(&format!("{d}T12:00:00Z"), None).ok())
-            .and_then(|d| d.format("%-d %B").ok());
-        let parts: Vec<String> = details
-            .next_episode_number()
-            .into_iter()
-            .chain(when.map(String::from))
-            .collect();
-        if !parts.is_empty() {
-            text.append(
-                &gtk::Label::builder()
-                    .label(format!("Next episode: {}", parts.join(", ")))
-                    .xalign(0.0)
-                    .css_classes(["dim-label"])
-                    .build(),
-            );
-        }
-    }
-    if let Some(tagline) = details.tagline.as_deref().filter(|t| !t.is_empty()) {
-        text.append(
-            &gtk::Label::builder()
-                .label(tagline)
-                .xalign(0.0)
-                .wrap(true)
-                .css_classes(["tagline"])
-                .build(),
-        );
-    }
-    if let Some(overview) = details.overview.as_deref().filter(|o| !o.is_empty()) {
-        text.append(
-            &gtk::Label::builder()
-                .label(overview)
-                .xalign(0.0)
-                .wrap(true)
-                .lines(5)
-                .ellipsize(gtk::pango::EllipsizeMode::End)
-                .max_width_chars(110)
-                .build(),
-        );
-    }
-    let actions = gtk::Box::builder().spacing(10).margin_top(8).build();
-    text.append(&actions);
-    info.append(&text);
-    overlay.add_overlay(&info);
-    overlay.set_measure_overlay(&info, true);
+    cards::slide_meta(&meta)
+}
 
-    // Below: the downloads, one per episode for shows, and the cast
+/// "Next episode: S3 E4, 12 December"
+fn next_episode_line(details: &Details) -> Option<gtk::Label> {
+    let next = details.next_episode_to_air.as_ref()?;
+    let when = next
+        .air_date
+        .as_deref()
+        .and_then(|d| glib::DateTime::from_iso8601(&format!("{d}T12:00:00Z"), None).ok())
+        .and_then(|d| d.format("%-d %B").ok());
+    let parts: Vec<String> = details
+        .next_episode_number()
+        .into_iter()
+        .chain(when.map(String::from))
+        .collect();
+    (!parts.is_empty()).then(|| {
+        gtk::Label::builder()
+            .label(format!("Next episode: {}", parts.join(", ")))
+            .xalign(0.0)
+            .css_classes(["dim-label"])
+            .build()
+    })
+}
+
+/// Below the hero: the downloads (one per episode for shows; the box and its
+/// list, to fill), the cast, and More Like This
+fn body(ctx: &Rc<Ctx>, details: &Details) -> (gtk::Box, gtk::Box, gtk::ListBox) {
     let body = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(28)
@@ -366,25 +418,7 @@ fn build(ctx: &Rc<Ctx>, details: &Details) -> (gtk::ScrolledWindow, Live) {
         body.append(&cards::shelf("Cast", people, None));
     }
     body.append(&more_like_this(ctx, &details.media_type, details.id));
-
-    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    content.append(&overlay);
-    content.append(&body);
-    let scroller = gtk::ScrolledWindow::builder()
-        .child(&content)
-        .hscrollbar_policy(gtk::PolicyType::Never)
-        .vexpand(true)
-        .build();
-    (
-        scroller,
-        Live {
-            state,
-            bar,
-            actions,
-            downloads,
-            list,
-        },
-    )
+    (body, downloads, list)
 }
 
 /// Bring the page's changing parts up to date with `details`
@@ -421,7 +455,8 @@ fn update(ctx: &Rc<Ctx>, live: &Live, details: &Details, again: Rc<dyn Fn()>) {
         let (c, d) = (Rc::downgrade(ctx), details.clone());
         button.connect_clicked(move |_| {
             if let Some(ctx) = c.upgrade() {
-                ask_to_request(&ctx, &d, again.clone());
+                let again = again.clone();
+                ask_to_request(&ctx, &d, Rc::new(move |_| again()));
             }
         });
         buttons.push(button);
@@ -537,7 +572,10 @@ fn more_like_this(ctx: &Rc<Ctx>, media_type: &str, tmdb_id: i64) -> gtk::Box {
             }
             let cards: Vec<_> = items
                 .into_iter()
-                .map(|found| super::discover::card(&weak_ctx, found, false))
+                .map(|found| {
+                    let subtitle = card_subtitle(&found, false, false);
+                    requestable_card(&weak_ctx, found, &subtitle, None)
+                })
                 .collect();
             holder.append(&cards::shelf("More Like This", cards, None));
             holder.set_visible(true);

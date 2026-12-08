@@ -1,18 +1,24 @@
 //! What isn't in the library yet, through Seerr: its matches on the search
-//! page, recommendations on Home, what's on its way (on Home and in the
-//! library it'll land in), a page for each movie or show (what it is, how its
-//! request and downloads are going), the request dialogs, asking for subtitles
-//! for what's playing, and signing in to Seerr with the Jellyfin password.
+//! page, Home's Discover tab (and a genre's titles), what's on its way (on
+//! Home and in the library it'll land in), a page for each movie or show
+//! (what it is, how its request and downloads are going), the request
+//! dialogs, asking for subtitles for what's playing, and signing in to Seerr
+//! with the Jellyfin password.
 
+mod card;
 mod dialogs;
 mod discover;
+mod genre;
+mod hero;
 mod page;
+mod recommend;
 mod search;
 mod subtitles;
 mod underway;
 
+use card::mark_requested;
 pub use dialogs::{sign_in, sign_in_too};
-pub use discover::discover;
+pub use discover::Discover;
 pub use page::page;
 pub use search::Section;
 pub use subtitles::{can_request_subtitles, request_subtitles};
@@ -23,11 +29,16 @@ use super::cards::{self, Shape};
 use crate::seerr::{self, Found};
 use crate::{images, session};
 use gtk::{gio, glib};
-use std::rc::Weak;
+use std::rc::{Rc, Weak};
 
 /// Seerr, if signed in
 fn client() -> Option<seerr::Client> {
     session::load_seerr().map(|s| seerr::Client::new(&s.url, &s.cookie))
+}
+
+/// Whether signed in to Seerr
+pub fn signed_in() -> bool {
+    session::load_seerr().is_some()
 }
 
 /// Sign out of Seerr locally, and on Seerr's side when `tell_server` is true
@@ -36,6 +47,19 @@ pub fn sign_out(tell_server: bool) {
         gio::spawn_blocking(move || client.sign_out());
     }
     session::clear_seerr();
+    card::forget_requested();
+}
+
+/// Sign out of Seerr and forget its address, until signing in again
+pub fn forget(ctx: &Rc<Ctx>) {
+    sign_out(true);
+    let mut settings = session::settings();
+    if !settings.seerr_url.is_empty() {
+        settings.seerr_url.clear();
+        session::save_settings(&settings);
+    }
+    ctx.toast("Signed out of Seerr");
+    ctx.refresh_visible();
 }
 
 /// Run `work` with `client` on a worker thread, then `done` on the main thread
@@ -80,8 +104,18 @@ fn poster(found: &Found, subtitle: &str) -> (gtk::Button, gtk::Overlay, Option<g
 }
 
 fn open_page(ctx: &Weak<Ctx>, found: &Found) {
+    open_page_with(ctx, found, None);
+}
+
+/// Its page, saying why it was recommended (`reason`), if it was
+fn open_page_with(ctx: &Weak<Ctx>, found: &Found, reason: Option<&str>) {
     if let Some(ctx) = ctx.upgrade() {
-        ctx.nav
-            .push(&page(&ctx, &found.media_type, found.id, found.title()));
+        ctx.nav.push(&page(
+            &ctx,
+            &found.media_type,
+            found.id,
+            found.title(),
+            reason,
+        ));
     }
 }

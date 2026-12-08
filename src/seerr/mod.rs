@@ -8,6 +8,9 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::time::Duration;
 
+mod discover;
+pub use discover::Batch;
+
 /// A movie's, show's or season's status in Seerr ("MediaStatus")
 pub const PENDING: i32 = 2;
 pub const PROCESSING: i32 = 3;
@@ -85,8 +88,11 @@ pub struct Found {
     pub release_date: Option<String>,
     pub first_air_date: Option<String>,
     pub poster_path: Option<String>,
+    pub backdrop_path: Option<String>,
     pub overview: Option<String>,
     pub vote_average: Option<f64>,
+    /// TMDB's genres (in lists; details have them by name)
+    pub genre_ids: Vec<i64>,
     pub media_info: Option<MediaInfo>,
     /// TMDB's: only in details (not search results)
     pub keywords: Vec<Keyword>,
@@ -146,6 +152,13 @@ impl Found {
         self.poster_path
             .as_ref()
             .map(|path| format!("https://image.tmdb.org/t/p/w342{path}"))
+    }
+
+    /// Its backdrop, wide enough to fill a window
+    pub fn backdrop_url(&self) -> Option<String> {
+        self.backdrop_path
+            .as_deref()
+            .map(|path| tmdb_image(path, "w1280"))
     }
 }
 
@@ -390,9 +403,11 @@ pub struct Details {
     pub keywords: Vec<Keyword>,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+/// One of TMDB's genres (Seerr lists them for movies and for shows)
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct Genre {
+    pub id: i64,
     pub name: String,
 }
 
@@ -452,8 +467,10 @@ impl Details {
             release_date: self.release_date.clone(),
             first_air_date: self.first_air_date.clone(),
             poster_path: self.poster_path.clone(),
+            backdrop_path: self.backdrop_path.clone(),
             overview: self.overview.clone(),
             vote_average: self.vote_average,
+            genre_ids: self.genres.iter().map(|g| g.id).collect(),
             media_info: self.media_info.clone(),
             keywords: self.keywords.clone(),
         }
@@ -712,86 +729,6 @@ impl Client {
             .into_iter()
             .filter(|f| matches!(f.media_type.as_str(), "movie" | "tv"))
             .collect())
-    }
-
-    /// Trending movies and shows that aren't in the library or requested yet
-    pub fn trending(&self, want: usize) -> Result<Vec<Found>> {
-        self.unowned_pages("/api/v1/discover/trending", None, want)
-    }
-
-    /// Popular movies that aren't in the library or requested yet
-    pub fn discover_movies(&self, want: usize) -> Result<Vec<Found>> {
-        self.unowned_pages("/api/v1/discover/movies", Some("movie"), want)
-    }
-
-    /// Popular shows that aren't in the library or requested yet
-    pub fn discover_shows(&self, want: usize) -> Result<Vec<Found>> {
-        self.unowned_pages("/api/v1/discover/tv", Some("tv"), want)
-    }
-
-    /// Movies or shows recommended from a TMDB title, not in the library yet
-    pub fn recommendations(
-        &self,
-        media_type: &str,
-        tmdb_id: i64,
-        want: usize,
-    ) -> Result<Vec<Found>> {
-        let kind = if media_type == "tv" { "tv" } else { "movie" };
-        self.unowned_pages(
-            &format!("/api/v1/{kind}/{tmdb_id}/recommendations"),
-            Some(kind),
-            want,
-        )
-    }
-
-    /// Fetch up to three pages of a discover/recommendations endpoint until
-    /// `want` unowned, unrequested movies/shows are collected
-    fn unowned_pages(
-        &self,
-        path: &str,
-        fallback_kind: Option<&str>,
-        want: usize,
-    ) -> Result<Vec<Found>> {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Page {
-            #[serde(default)]
-            total_pages: u32,
-            #[serde(default)]
-            results: Vec<Found>,
-        }
-        const MAX_PAGES: u32 = 3;
-        let mut collected = Vec::new();
-        let mut seen = std::collections::HashSet::new();
-        for page_num in 1..=MAX_PAGES {
-            let reply: Result<Page> = self.get(&format!("{path}?page={page_num}"));
-            let page = match reply {
-                Ok(page) => page,
-                Err(Error::SignIn) => return Err(Error::SignIn),
-                Err(e) if page_num == 1 => return Err(e),
-                Err(_) => break,
-            };
-            for mut found in page.results {
-                if found.media_type.is_empty()
-                    && let Some(kind) = fallback_kind
-                {
-                    found.media_type = kind.to_string();
-                }
-                if matches!(found.media_type.as_str(), "movie" | "tv")
-                    && found.not_in_library()
-                    && seen.insert(found.key())
-                {
-                    collected.push(found);
-                    if collected.len() >= want {
-                        return Ok(collected);
-                    }
-                }
-            }
-            if page_num >= page.total_pages || page.total_pages == 0 {
-                break;
-            }
-        }
-        Ok(collected)
     }
 
     /// The requests on their way, latest first (only one's own, unless allowed
