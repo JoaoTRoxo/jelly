@@ -223,6 +223,16 @@ fn load(ctx: &Rc<Ctx>, view: &View) {
                     Some(see_all),
                 ));
             }
+            // Recommendations of movies and shows not in the library yet, from Seerr
+            let has_library = !featured.is_empty()
+                || !home.continue_watching.is_empty()
+                || !home.views.is_empty()
+                || home.latest.iter().any(|(_, items)| !items.is_empty());
+            content.append(&super::request::discover(
+                &ctx,
+                home.continue_watching,
+                has_library,
+            ));
             if content.first_child().is_none() {
                 let empty = adw::StatusPage::builder()
                     .icon_name("folder-videos-symbolic")

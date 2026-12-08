@@ -80,6 +80,21 @@ impl Default for Settings {
     }
 }
 
+impl Settings {
+    /// Record the Jellyfin server signed in to. Returns true when switching
+    /// from a different server, clearing the previous server's Seerr address.
+    pub fn switch_server(&mut self, server: &str) -> bool {
+        let server = crate::api::normalize_server(server);
+        let changed = !self.last_server.is_empty()
+            && crate::api::normalize_server(&self.last_server) != server;
+        if changed {
+            self.seerr_url.clear();
+        }
+        self.last_server = server;
+        changed
+    }
+}
+
 pub fn config_dir() -> PathBuf {
     glib::user_config_dir().join("jelly")
 }
@@ -169,4 +184,40 @@ pub fn device_id() -> String {
         eprintln!("couldn't save the device id: {e}");
     }
     id
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn switching_servers_clears_saved_seerr_url() {
+        let mut settings = Settings {
+            last_server: "https://one.example".into(),
+            seerr_url: "https://requests.one.example".into(),
+            ..Default::default()
+        };
+        assert!(settings.switch_server("https://two.example"));
+        assert_eq!(settings.last_server, "https://two.example");
+        assert!(settings.seerr_url.is_empty());
+    }
+
+    #[test]
+    fn signing_back_into_the_same_server_keeps_seerr_url() {
+        let mut settings = Settings {
+            last_server: "https://one.example".into(),
+            seerr_url: "https://requests.one.example".into(),
+            ..Default::default()
+        };
+        assert!(!settings.switch_server("one.example/"));
+        assert_eq!(settings.last_server, "https://one.example");
+        assert_eq!(settings.seerr_url, "https://requests.one.example");
+    }
+
+    #[test]
+    fn first_sign_in_records_server_without_clearing() {
+        let mut settings = Settings::default();
+        assert!(!settings.switch_server("https://one.example"));
+        assert_eq!(settings.last_server, "https://one.example");
+    }
 }

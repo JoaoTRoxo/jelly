@@ -6,7 +6,6 @@ use crate::seerr::{self, Found};
 use crate::session;
 use crate::ui::Ctx;
 use adw::prelude::*;
-use gtk::gio;
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -140,11 +139,16 @@ impl Section {
         });
         let weak = Rc::downgrade(&section);
         sign_out.connect_clicked(move |_| {
-            if let Some(client) = client() {
-                gio::spawn_blocking(move || client.sign_out());
+            super::sign_out(true);
+            let mut settings = session::settings();
+            if !settings.seerr_url.is_empty() {
+                settings.seerr_url.clear();
+                session::save_settings(&settings);
             }
-            session::clear_seerr();
             if let Some(section) = weak.upgrade() {
+                if let Some(ctx) = section.ctx.upgrade() {
+                    ctx.changed();
+                }
                 section.refresh();
             }
         });

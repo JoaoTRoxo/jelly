@@ -78,6 +78,14 @@ impl Ctx {
         self.client.borrow().clone()
     }
 
+    /// Whether this window is still signed in to `server` as `user_id`
+    pub fn is_session(&self, server: &str, user_id: &str) -> bool {
+        self.client
+            .borrow()
+            .as_ref()
+            .is_some_and(|c| c.server == api::normalize_server(server) && c.user_id == user_id)
+    }
+
     pub fn toast(&self, message: &str) {
         // Toasts take markup: "Fast & Furious" would show nothing
         self.toasts
@@ -100,9 +108,12 @@ impl Ctx {
     /// Start (or restore) a signed-in session and show the home page
     pub fn sign_in(self: &Rc<Self>, s: session::Session) {
         let client = api::Client::new(&s.server, &self.device_id).signed_in(&s.token, &s.user_id);
+        let server = client.server.clone();
         *self.client.borrow_mut() = Some(client);
         let mut settings = session::settings();
-        settings.last_server = s.server.clone();
+        if settings.switch_server(&server) {
+            request::sign_out(true);
+        }
         session::save_settings(&settings);
         session::save(&s);
         self.nav.replace(&[home::page(self)]);
@@ -116,6 +127,7 @@ impl Ctx {
                 let _ = client.logout();
             });
         }
+        request::sign_out(tell_server);
         session::clear();
         self.nav.replace(&[login::page(self)]);
     }

@@ -273,3 +273,52 @@ fn says_where_a_movie_is_at() {
     };
     assert_eq!(episode.episode_name().as_deref(), Some("S3 E1 · The Maid"));
 }
+
+#[test]
+fn tells_what_is_not_in_the_library_yet() {
+    let make = |status: Option<i32>, request_status: Option<i32>| Found {
+        id: 42,
+        media_type: "movie".into(),
+        title: Some("Arrival".into()),
+        media_info: status.map(|s| MediaInfo {
+            status: s,
+            requests: request_status
+                .into_iter()
+                .map(|r| Request {
+                    status: r,
+                    seasons: Vec::new(),
+                })
+                .collect(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    assert!(make(None, None).not_in_library(), "unknown to Seerr");
+    assert!(make(Some(1), None).not_in_library(), "status UNKNOWN");
+    assert!(
+        make(Some(1), Some(3)).not_in_library(),
+        "declined request stays requestable"
+    );
+    assert!(
+        !make(Some(1), Some(1)).not_in_library(),
+        "pending request already underway"
+    );
+    assert!(!make(Some(PENDING), None).not_in_library());
+    assert!(!make(Some(PROCESSING), None).not_in_library());
+    assert!(!make(Some(PARTLY_AVAILABLE), None).not_in_library());
+    assert!(!make(Some(AVAILABLE), None).not_in_library());
+    assert!(!make(Some(BLOCKLISTED), None).not_in_library());
+    let untitled = Found {
+        id: 1,
+        media_type: "movie".into(),
+        ..Default::default()
+    };
+    assert!(!untitled.not_in_library());
+    let show = Found {
+        id: 42,
+        media_type: "tv".into(),
+        name: Some("Show".into()),
+        ..Default::default()
+    };
+    assert_ne!(make(None, None).key(), show.key());
+}

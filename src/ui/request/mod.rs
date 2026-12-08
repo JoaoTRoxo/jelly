@@ -1,16 +1,18 @@
 //! What isn't in the library yet, through Seerr: its matches on the search
-//! page, what's on its way (on Home and in the library it'll land in), a page
-//! for each movie or show (what it is, how its request and downloads are
-//! going), the request dialogs, asking for subtitles for what's playing, and
-//! signing in to Seerr with the Jellyfin password.
+//! page, recommendations on Home, what's on its way (on Home and in the
+//! library it'll land in), a page for each movie or show (what it is, how its
+//! request and downloads are going), the request dialogs, asking for subtitles
+//! for what's playing, and signing in to Seerr with the Jellyfin password.
 
 mod dialogs;
+mod discover;
 mod page;
 mod search;
 mod subtitles;
 mod underway;
 
 pub use dialogs::{sign_in, sign_in_too};
+pub use discover::discover;
 pub use page::page;
 pub use search::Section;
 pub use subtitles::{can_request_subtitles, request_subtitles};
@@ -26,6 +28,14 @@ use std::rc::Weak;
 /// Seerr, if signed in
 fn client() -> Option<seerr::Client> {
     session::load_seerr().map(|s| seerr::Client::new(&s.url, &s.cookie))
+}
+
+/// Sign out of Seerr locally, and on Seerr's side when `tell_server` is true
+pub fn sign_out(tell_server: bool) {
+    if tell_server && let Some(client) = client() {
+        gio::spawn_blocking(move || client.sign_out());
+    }
+    session::clear_seerr();
 }
 
 /// Run `work` with `client` on a worker thread, then `done` on the main thread
