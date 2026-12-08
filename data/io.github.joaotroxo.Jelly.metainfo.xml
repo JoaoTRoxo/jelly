@@ -66,6 +66,19 @@
   </branding>
 
   <releases>
+    <release version="0.7.0" date="2026-12-08">
+      <description>
+        <p>New</p>
+        <ul>
+          <li>Discover recommendations on Home to request via Seerr</li>
+          <li>More Like This recommendations on Seerr title pages</li>
+        </ul>
+        <p>Adjustments</p>
+        <ul>
+          <li>Switching servers clears the previous Seerr session</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.6.4" date="2026-11-26">
       <description>
         <p>Adjustments</p>
