@@ -208,6 +208,42 @@ picture.image-loading {
   padding: 4px;
   margin: 8px;
 }
+/* What can be requested from Seerr: a dark ＋ pill on the card's corner
+   (beside the card's button, not in it), widening to "＋ Request" on hover
+   or focus, and lifting with the picture. Gold badges are for what's yours */
+.requestable:hover > .card-button .art,
+.requestable:focus-within > .card-button .art {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 20px -6px rgb(0 0 0 / 60%);
+}
+button.request-pill {
+  /* The card's padding, then a badge's margin */
+  margin: 14px;
+  padding: 3px 6px;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 99px;
+  background-color: alpha(black, 0.6);
+  color: white;
+  font-weight: bold;
+  font-size: 0.85em;
+  transition: transform 250ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 150ms ease-out;
+}
+button.request-pill:hover {
+  background-color: alpha(black, 0.8);
+}
+.requestable:hover > button.request-pill,
+.requestable:focus-within > button.request-pill {
+  transform: translateY(-4px);
+}
+.requestable:active > .card-button:active .art {
+  transform: translateY(-1px) scale(0.98);
+}
+/* Cards that shimmer while Discover loads: where their two lines go */
+.skeleton-line {
+  border-radius: 5px;
+  background-color: alpha(currentColor, 0.08);
+}
 .progress-strip {
   margin: 0 10px 8px 10px;
 }
@@ -257,6 +293,16 @@ headerbar.over-hero {
 headerbar.over-hero.scrolled {
   background-color: var(--headerbar-bg-color);
   box-shadow: 0 1px 6px rgb(0 0 0 / 25%);
+}
+/* Home's tabs over a carousel's picture: on a shade of the page, to read */
+headerbar.over-hero viewswitcher {
+  padding: 2px;
+  border-radius: 12px;
+  transition: background-color 200ms ease-out, box-shadow 200ms ease-out;
+}
+headerbar.on-hero:not(.scrolled) viewswitcher {
+  background-color: color-mix(in srgb, var(--window-bg-color) 72%, transparent);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 18%);
 }
 
 /* Item page */
@@ -318,6 +364,20 @@ headerbar.over-hero.scrolled {
 .featured-title {
   font-size: 2.6em;
   font-weight: 800;
+}
+/* Discover: requested from the carousel, a quiet mark instead of the button */
+button.pill.requested {
+  background-color: alpha(currentColor, 0.1);
+}
+/* Discover's genres to browse, as small pills */
+button.genre-pill {
+  padding: 6px 16px;
+  border-radius: 99px;
+  font-weight: 600;
+}
+/* A Seerr title's page, opened from a pick: why it was recommended */
+.recommend-reason {
+  font-style: italic;
 }
 .episode-row {
   padding: 8px;

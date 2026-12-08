@@ -6,6 +6,43 @@ All notable changes to Jelly are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-08
+
+### Added
+
+- Discover, a tab next to Home (Alt+1 and Alt+2 switch between them; in a
+  narrow window the tabs are at the bottom), for movies and shows that
+  aren't in the library yet, from Seerr: a carousel of what's trending,
+  Top Picks for You and "Because You Watched …" shelves from what you've
+  watched lately, then Trending, Popular Movies, Popular Shows and Coming
+  Soon. An All / Movies / Shows filter narrows it down, and Movies and Shows
+  have genres to browse, each with a page that loads more as you scroll.
+  It's kept for half an hour, so switching tabs is instant and keeps your
+  place; F5 or Refresh fetches it again. It shows empty shelves while it
+  loads, and asks to sign in to Seerr when you aren't (or the sign-in ended).
+- A ＋ on the cards of what can be requested (in Discover, the search,
+  genre pages and More Like This), widening to "＋ Request" on hover: it
+  requests the title where it is, and turns into a gold "Requested" badge
+  without reloading or scrolling the page. Whatever you request shows as
+  requested everywhere straight away.
+- A title's Seerr page, opened from Top Picks or Because You Watched, says
+  why it was recommended.
+- Card menus open from the keyboard too, with the Menu key or Shift+F10.
+
+### Changed
+
+- Home shows what's in your library and On the Way; the recommendations
+  from Seerr moved to Discover.
+- Signing in to Seerr and out of it moved to Home's menu, from the search
+  page.
+- When signing in to Jellyfin finds Seerr but can't sign in to it too,
+  Jelly keeps Seerr's address, so Discover offers to sign in.
+
+### Fixed
+
+- Home says "Nothing here yet" when the server has no libraries for the
+  account, instead of staying blank.
+
 ## [0.7.0] - 2026-12-08
 
 ### Added
@@ -253,7 +290,8 @@ The first release.
 - Releases for Linux (a tarball that uses the system's GTK, libadwaita and
   libmpv) and Windows (a folder that runs without installing anything).
 
-[Unreleased]: https://github.com/JoaoTRoxo/jelly/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/JoaoTRoxo/jelly/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/JoaoTRoxo/jelly/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/JoaoTRoxo/jelly/compare/v0.6.4...v0.7.0
 [0.6.4]: https://github.com/JoaoTRoxo/jelly/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/JoaoTRoxo/jelly/compare/v0.6.2...v0.6.3

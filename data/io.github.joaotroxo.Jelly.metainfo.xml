@@ -66,6 +66,22 @@
   </branding>
 
   <releases>
+    <release version="0.7.1" date="2026-12-08">
+      <description>
+        <p>New</p>
+        <ul>
+          <li>Discover has its own tab next to Home</li>
+          <li>Filter by Movies or Shows and browse by genre</li>
+          <li>Request titles in place from cards with +</li>
+          <li>"Because You Watched" and Coming Soon shelves</li>
+        </ul>
+        <p>Adjustments</p>
+        <ul>
+          <li>Seerr sign-in and sign-out moved to Home's menu</li>
+          <li>Card menus open from the keyboard (Menu / Shift+F10)</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.0" date="2026-12-08">
       <description>
         <p>New</p>

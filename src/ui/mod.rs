@@ -13,7 +13,7 @@ use crate::{api, session};
 use adw::prelude::*;
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 pub struct Ctx {
     pub app: adw::Application,
@@ -24,6 +24,8 @@ pub struct Ctx {
     pub device_id: String,
     /// Bumped when watch state changes, so pages reload when shown again
     pub generation: Cell<u64>,
+    /// Home's tabs (Home and Discover), while there's a Home page
+    pub(crate) home: RefCell<Weak<home::Tabs>>,
 }
 
 impl Ctx {
@@ -46,14 +48,39 @@ impl Ctx {
             client: RefCell::new(None),
             device_id: session::device_id(),
             generation: Cell::new(0),
+            home: RefCell::new(Weak::new()),
         });
         ctx.add_shortcut("search", &["<Control>f"], |ctx| {
             ctx.nav.push(&library::search_page(ctx))
         });
-        ctx.add_shortcut("refresh", &["F5", "<Control>r"], |ctx| {
-            ctx.refresh_visible()
+        ctx.add_shortcut("refresh", &["F5", "<Control>r"], |ctx| ctx.refresh());
+        ctx.add_shortcut("home-tab", &["<Alt>1"], |ctx| {
+            if let Some(tabs) = ctx.home_tabs() {
+                tabs.select("home");
+            }
+        });
+        ctx.add_shortcut("discover-tab", &["<Alt>2"], |ctx| {
+            if let Some(tabs) = ctx.home_tabs() {
+                tabs.select("discover");
+            }
         });
         ctx
+    }
+
+    /// Home's tabs, while Home is on screen
+    fn home_tabs(&self) -> Option<Rc<home::Tabs>> {
+        let tag = self.nav.visible_page().and_then(|p| p.tag());
+        (tag.as_deref() == Some("home"))
+            .then(|| self.home.borrow().upgrade())
+            .flatten()
+    }
+
+    /// Reload what's on screen (F5): on Home, the tab that's showing
+    pub fn refresh(&self) {
+        match self.home_tabs() {
+            Some(tabs) => tabs.refresh(),
+            None => self.refresh_visible(),
+        }
     }
 
     /// A window action with keyboard shortcuts, active on the browsing pages

@@ -3,6 +3,9 @@
      the icon theme -->
 <gresources>
   <gresource prefix="/io/github/joaotroxo/Jelly">
+    <file>icons/scalable/actions/jelly-add-symbolic.svg</file>
     <file>icons/scalable/actions/jelly-audio-symbolic.svg</file>
+    <file>icons/scalable/actions/jelly-discover-symbolic.svg</file>
+    <file>icons/scalable/actions/jelly-home-symbolic.svg</file>
   </gresource>
 </gresources>

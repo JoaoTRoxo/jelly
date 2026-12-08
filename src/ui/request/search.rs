@@ -1,6 +1,7 @@
 //! The search page's part for what isn't in the library: Seerr's matches, to
 //! request.
 
+use super::card::requestable_card;
 use super::*;
 use crate::seerr::{self, Found};
 use crate::session;
@@ -24,6 +25,35 @@ pub struct Section {
     generation: Cell<u64>,
 }
 
+/// Signing in to Seerr, to request: the callout, its text, and its button
+fn sign_in_callout() -> (gtk::Box, gtk::Label, gtk::Button) {
+    let text = gtk::Label::builder()
+        .xalign(0.0)
+        .wrap(true)
+        .hexpand(true)
+        .build();
+    let button = gtk::Button::builder()
+        .label("Sign In to Seerr")
+        .css_classes(["pill", "suggested-action"])
+        .valign(gtk::Align::Center)
+        .build();
+    let callout = gtk::Box::builder()
+        .spacing(16)
+        .css_classes(["card", "request-callout"])
+        .visible(false)
+        .build();
+    callout.append(
+        &gtk::Image::builder()
+            .icon_name("folder-download-symbolic")
+            .pixel_size(24)
+            .css_classes(["dim-label"])
+            .build(),
+    );
+    callout.append(&text);
+    callout.append(&button);
+    (callout, text, button)
+}
+
 impl Section {
     pub fn new(ctx: &Rc<Ctx>) -> Rc<Section> {
         let title = gtk::Label::builder()
@@ -34,12 +64,6 @@ impl Section {
             .label("from Seerr")
             .css_classes(["dim-label"])
             .build();
-        let sign_out = gtk::Button::builder()
-            .label("Sign Out of Seerr")
-            .css_classes(["flat"])
-            .halign(gtk::Align::End)
-            .hexpand(true)
-            .build();
         let heading = gtk::Box::builder()
             .spacing(10)
             .margin_start(6)
@@ -47,32 +71,8 @@ impl Section {
             .build();
         heading.append(&title);
         heading.append(&source);
-        heading.append(&sign_out);
 
-        let sign_in_text = gtk::Label::builder()
-            .xalign(0.0)
-            .wrap(true)
-            .hexpand(true)
-            .build();
-        let sign_in_button = gtk::Button::builder()
-            .label("Sign In to Seerr")
-            .css_classes(["pill", "suggested-action"])
-            .valign(gtk::Align::Center)
-            .build();
-        let callout = gtk::Box::builder()
-            .spacing(16)
-            .css_classes(["card", "request-callout"])
-            .visible(false)
-            .build();
-        callout.append(
-            &gtk::Image::builder()
-                .icon_name("folder-download-symbolic")
-                .pixel_size(24)
-                .css_classes(["dim-label"])
-                .build(),
-        );
-        callout.append(&sign_in_text);
-        callout.append(&sign_in_button);
+        let (callout, sign_in_text, sign_in_button) = sign_in_callout();
 
         let message = gtk::Label::builder()
             .xalign(0.0)
@@ -136,21 +136,6 @@ impl Section {
                     }
                 }),
             );
-        });
-        let weak = Rc::downgrade(&section);
-        sign_out.connect_clicked(move |_| {
-            super::sign_out(true);
-            let mut settings = session::settings();
-            if !settings.seerr_url.is_empty() {
-                settings.seerr_url.clear();
-                session::save_settings(&settings);
-            }
-            if let Some(section) = weak.upgrade() {
-                if let Some(ctx) = section.ctx.upgrade() {
-                    ctx.changed();
-                }
-                section.refresh();
-            }
         });
         section
     }
@@ -228,32 +213,13 @@ impl Section {
         }
     }
 
-    fn card(self: &Rc<Self>, found: Found) -> gtk::Button {
+    /// What's not all in the library: a ＋ to request it, or a badge saying
+    /// where its request is at
+    fn card(&self, found: Found) -> gtk::Widget {
         let kind = if found.is_show() { "Show" } else { "Movie" };
         let subtitle = found
             .year()
             .map_or(kind.to_string(), |year| format!("{year} · {kind}"));
-        let (card, art, _) = poster(&found, &subtitle);
-        let downloaded = found
-            .media_info
-            .as_ref()
-            .and_then(|m| m.download_progress());
-        let badge = match downloaded {
-            Some(fraction) => Some(format!("Downloading {:.0}%", fraction * 100.0)),
-            None => seerr::status_label(found.status()).map(String::from),
-        };
-        if let Some(badge) = badge {
-            art.add_overlay(
-                &gtk::Label::builder()
-                    .label(badge)
-                    .css_classes(["badge"])
-                    .halign(gtk::Align::End)
-                    .valign(gtk::Align::Start)
-                    .build(),
-            );
-        }
-        let ctx = self.ctx.clone();
-        card.connect_clicked(move |_| open_page(&ctx, &found));
-        card
+        requestable_card(&self.ctx, found, &subtitle, None)
     }
 }

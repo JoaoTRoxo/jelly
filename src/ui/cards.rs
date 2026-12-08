@@ -316,6 +316,142 @@ pub fn shelf(
     shelf
 }
 
+/// A shelf titled `title` of `count` empty cards that shimmer, while the
+/// real one loads
+pub fn skeleton_shelf(title: &str, shape: Shape, count: usize) -> gtk::Box {
+    let (width, height) = shape.size();
+    let cards: Vec<gtk::Box> = (0..count)
+        .map(|_| {
+            let (art, picture) = frame(width, height);
+            picture.add_css_class("image-loading");
+            // Lined up with a card button's picture, and where its two lines go
+            let card = gtk::Box::builder()
+                .orientation(gtk::Orientation::Vertical)
+                .spacing(8)
+                .margin_start(6)
+                .margin_end(6)
+                .margin_top(6)
+                .margin_bottom(6)
+                .build();
+            card.append(&art);
+            for line_width in [width * 3 / 4, width / 2] {
+                card.append(
+                    &gtk::Box::builder()
+                        .width_request(line_width)
+                        .height_request(10)
+                        .halign(gtk::Align::Start)
+                        .css_classes(["skeleton-line"])
+                        .build(),
+                );
+            }
+            card
+        })
+        .collect();
+    let shelf = shelf(title, cards, None);
+    shelf.set_can_target(false);
+    shelf
+}
+
+/// How tall a hero slide is (Home's and Discover's carousels)
+pub const SLIDE_HEIGHT: i32 = 520;
+
+/// Big `slides` that move on by themselves, unless the pointer is on them
+pub fn carousel(slides: &[gtk::Widget]) -> gtk::Widget {
+    // Not the scroll wheel: that scrolls the page
+    let carousel = adw::Carousel::builder()
+        .allow_scroll_wheel(false)
+        .allow_long_swipes(false)
+        .build();
+    for slide in slides {
+        carousel.append(slide);
+    }
+    let overlay = gtk::Overlay::builder()
+        .child(&carousel)
+        .css_classes(["featured"])
+        .build();
+    if slides.len() > 1 {
+        let lines = adw::CarouselIndicatorLines::builder()
+            .carousel(&carousel)
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::End)
+            .margin_end(30)
+            .margin_bottom(28)
+            .build();
+        overlay.add_overlay(&lines);
+    }
+    let weak = carousel.downgrade();
+    gtk::glib::timeout_add_seconds_local(8, move || {
+        let Some(carousel) = weak.upgrade() else {
+            return gtk::glib::ControlFlow::Break;
+        };
+        let hovered = carousel.state_flags().contains(gtk::StateFlags::PRELIGHT);
+        if carousel.is_mapped() && !hovered && carousel.n_pages() > 1 {
+            let next = (carousel.position().round() as u32 + 1) % carousel.n_pages();
+            carousel.scroll_to(&carousel.nth_page(next), true);
+        }
+        gtk::glib::ControlFlow::Continue
+    });
+    overlay.upcast()
+}
+
+/// A carousel slide: a backdrop (to put a picture in) with `info` on a shade
+/// at the bottom left, lined up with the shelves below
+pub fn slide_frame(info: &impl IsA<gtk::Widget>) -> (gtk::Overlay, gtk::Picture) {
+    let sizer = gtk::Box::builder()
+        .hexpand(true)
+        .height_request(SLIDE_HEIGHT)
+        .build();
+    let backdrop = gtk::Picture::builder()
+        .content_fit(gtk::ContentFit::Cover)
+        .can_shrink(true)
+        .build();
+    // The carousel only gives the whole width to pages that ask for it themselves
+    let overlay = gtk::Overlay::builder()
+        .child(&sizer)
+        .overflow(gtk::Overflow::Hidden)
+        .hexpand(true)
+        .build();
+    overlay.add_overlay(&backdrop);
+    overlay.add_overlay(&gtk::Box::builder().css_classes(["featured-shade"]).build());
+    // Text no wider than this
+    let clamp = adw::Clamp::builder()
+        .child(info)
+        .maximum_size(600)
+        .tightening_threshold(600)
+        .halign(gtk::Align::Start)
+        .valign(gtk::Align::End)
+        .margin_start(30)
+        .margin_end(30)
+        .margin_bottom(56)
+        .build();
+    overlay.add_overlay(&clamp);
+    (overlay, backdrop)
+}
+
+/// A slide's dim line about what it is ("2024  ·  Movie  ·  Drama")
+pub fn slide_meta(parts: &[String]) -> Option<gtk::Label> {
+    (!parts.is_empty()).then(|| {
+        gtk::Label::builder()
+            .label(parts.join("  ·  "))
+            .xalign(0.0)
+            .css_classes(["dim-label"])
+            .build()
+    })
+}
+
+/// A slide's overview, up to three lines of it
+pub fn slide_overview(overview: Option<&str>) -> Option<gtk::Label> {
+    overview.filter(|o| !o.is_empty()).map(|overview| {
+        gtk::Label::builder()
+            .label(overview)
+            .xalign(0.0)
+            .wrap(true)
+            .lines(3)
+            .ellipsize(gtk::pango::EllipsizeMode::End)
+            .build()
+    })
+}
+
 /// An item's name as its logo art once that loads, else as text in a label
 /// with `css_class`. Text only in light mode: logos are mostly white.
 pub fn title(
@@ -443,52 +579,81 @@ pub fn person_card(name: &str, role: &str, photo: Option<Photo>) -> gtk::Widget 
     card.upcast()
 }
 
-/// Show a menu of `entries` at the pointer when `widget` is right-clicked
-pub fn attach_menu(
-    widget: &impl IsA<gtk::Widget>,
-    entries: impl Fn() -> Vec<(String, Box<dyn Fn()>)> + 'static,
-) {
+/// What a card's menu offers: each entry's label, and what it does
+pub type MenuEntries = Vec<(String, Box<dyn Fn()>)>;
+
+/// Show a menu of `entries` at the pointer when `widget` is right-clicked,
+/// or under it on the Menu key or Shift+F10 while it (or what's in it) has
+/// the focus
+pub fn attach_menu(widget: &impl IsA<gtk::Widget>, entries: impl Fn() -> MenuEntries + 'static) {
+    let entries = Rc::new(entries);
     let click = gtk::GestureClick::builder()
         .button(gtk::gdk::BUTTON_SECONDARY)
         .build();
-    let anchor = widget.as_ref().downgrade();
+    let (anchor, e) = (widget.as_ref().downgrade(), entries.clone());
     click.connect_pressed(move |gesture, _, x, y| {
         let Some(anchor) = anchor.upgrade() else {
             return;
         };
         gesture.set_state(gtk::EventSequenceState::Claimed);
-        let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        let popover = gtk::Popover::builder()
-            .child(&list)
-            .has_arrow(false)
-            .halign(gtk::Align::Start)
-            .build();
-        popover.set_parent(&anchor);
-        popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
-        for (label, action) in entries() {
-            let button = gtk::Button::builder()
-                .label(label)
-                .css_classes(["flat"])
-                .build();
-            if let Some(l) = button.child().and_downcast::<gtk::Label>() {
-                l.set_xalign(0.0);
-            }
-            let weak = popover.downgrade();
-            button.connect_clicked(move |_| {
-                if let Some(p) = weak.upgrade() {
-                    p.popdown();
-                }
-                action();
-            });
-            list.append(&button);
-        }
-        popover.connect_closed(|p| {
-            let p = p.clone();
-            gtk::glib::idle_add_local_once(move || p.unparent());
-        });
-        popover.popup();
+        let at = gtk::gdk::Rectangle::new(x as i32, y as i32, 1, 1);
+        popup_menu(&anchor, at, e(), false);
     });
     widget.add_controller(click);
+    let keys = gtk::EventControllerKey::new();
+    let anchor = widget.as_ref().downgrade();
+    keys.connect_key_pressed(move |_, key, _, state| {
+        let menu_key = key == gtk::gdk::Key::Menu
+            || (key == gtk::gdk::Key::F10 && state.contains(gtk::gdk::ModifierType::SHIFT_MASK));
+        let Some(anchor) = anchor.upgrade().filter(|_| menu_key) else {
+            return gtk::glib::Propagation::Proceed;
+        };
+        let at = gtk::gdk::Rectangle::new(anchor.width() / 2, anchor.height() / 2, 1, 1);
+        popup_menu(&anchor, at, entries(), true);
+        gtk::glib::Propagation::Stop
+    });
+    widget.add_controller(keys);
+}
+
+/// A menu of `entries` pointing `at` a spot in `anchor`; from the keyboard,
+/// with its first entry focused
+fn popup_menu(anchor: &gtk::Widget, at: gtk::gdk::Rectangle, entries: MenuEntries, keyboard: bool) {
+    if entries.is_empty() {
+        return;
+    }
+    let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let popover = gtk::Popover::builder()
+        .child(&list)
+        .has_arrow(false)
+        .halign(gtk::Align::Start)
+        .build();
+    popover.set_parent(anchor);
+    popover.set_pointing_to(Some(&at));
+    for (label, action) in entries {
+        let button = gtk::Button::builder()
+            .label(label)
+            .css_classes(["flat"])
+            .build();
+        if let Some(l) = button.child().and_downcast::<gtk::Label>() {
+            l.set_xalign(0.0);
+        }
+        let weak = popover.downgrade();
+        button.connect_clicked(move |_| {
+            if let Some(p) = weak.upgrade() {
+                p.popdown();
+            }
+            action();
+        });
+        list.append(&button);
+    }
+    popover.connect_closed(|p| {
+        let p = p.clone();
+        gtk::glib::idle_add_local_once(move || p.unparent());
+    });
+    popover.popup();
+    if keyboard && let Some(first) = list.first_child() {
+        first.grab_focus();
+    }
 }
 
 /// Right-click menu with what can be done with an item
@@ -499,7 +664,7 @@ pub fn attach_item_menu(ctx: &Rc<Ctx>, widget: &impl IsA<gtk::Widget>, item: &ap
         let Some(ctx) = ctx.upgrade() else {
             return Vec::new();
         };
-        let mut entries: Vec<(String, Box<dyn Fn()>)> = Vec::new();
+        let mut entries: MenuEntries = Vec::new();
         let playable = matches!(item.kind.as_str(), "Episode" | "Movie" | "Video");
         if playable {
             let (c, i) = (ctx.clone(), item.clone());
