@@ -95,7 +95,7 @@ fn slide(ctx: &Weak<Ctx>, found: &Found, genres: &HashMap<i64, String>) -> gtk::
 /// ＋ Request, spinning while Seerr's looked at, and "Requested" once it is
 /// (from here or anywhere else), without the page moving
 fn request_button(ctx: &Weak<Ctx>, found: &Found) -> gtk::Button {
-    let icon = gtk::Image::from_icon_name("jelly-add-symbolic");
+    let icon = gtk::Image::from_icon_name("mote-add-symbolic");
     let spinner = adw::Spinner::builder()
         .width_request(16)
         .height_request(16)

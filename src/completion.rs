@@ -1,15 +1,15 @@
-//! Completing the command line in bash, zsh and fish. `jelly completions
-//! SHELL` prints a script that asks `jelly __complete WORDS…` what can come
-//! next, so that movies and shows complete from the server too: `jelly play
-//! fri<Tab>` gives `jelly play Frieren: Beyond Journey's End`.
+//! Completing the command line in bash, zsh and fish. `mote completions
+//! SHELL` prints a script that asks `mote __complete WORDS…` what can come
+//! next, so that movies and shows complete from the server too: `mote play
+//! fri<Tab>` gives `mote play Frieren: Beyond Journey's End`.
 
 use crate::api;
 use std::io::Write;
 use std::time::Duration;
 
-const BASH: &str = include_str!("../data/completions/jelly.bash");
-const ZSH: &str = include_str!("../data/completions/_jelly");
-const FISH: &str = include_str!("../data/completions/jelly.fish");
+const BASH: &str = include_str!("../data/completions/mote.bash");
+const ZSH: &str = include_str!("../data/completions/_mote");
+const FISH: &str = include_str!("../data/completions/mote.fish");
 
 const SHELLS: &[(&str, &str)] = &[("bash", ""), ("zsh", ""), ("fish", "")];
 
@@ -23,7 +23,7 @@ const COMMANDS: &[(&str, &str)] = &[
     ("list", "List what's in progress, next up, new or requested"),
     ("completions", "Print a completion script for a shell"),
     ("help", "Show the commands"),
-    ("version", "Show Jelly's version"),
+    ("version", "Show Mote's version"),
 ];
 
 const LISTS: &[(&str, &str)] = &[
@@ -46,7 +46,7 @@ pub fn script(shell: &str) -> Option<&'static str> {
 }
 
 /// Print what can take the place of the last of `words` (everything after
-/// `jelly`, the last one being typed): "word<TAB>description" lines
+/// `mote`, the last one being typed): "word<TAB>description" lines
 pub fn print(words: &[String]) {
     let mut out = std::io::stdout().lock();
     for (word, description) in candidates(words) {

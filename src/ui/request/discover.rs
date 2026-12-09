@@ -413,7 +413,7 @@ impl Discover {
             );
         });
         let status = adw::StatusPage::builder()
-            .icon_name("jelly-discover-symbolic")
+            .icon_name("mote-discover-symbolic")
             .title(title)
             .description(description)
             .child(&button)

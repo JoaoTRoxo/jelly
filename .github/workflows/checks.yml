@@ -45,5 +45,5 @@ jobs:
         run: cargo "+$MSRV" check --locked
       - name: Validate the desktop entry and AppStream metadata
         run: |
-          desktop-file-validate data/io.github.joaotroxo.Jelly.desktop
-          appstreamcli validate --no-net --explain data/io.github.joaotroxo.Jelly.metainfo.xml
+          desktop-file-validate data/io.github.joaotroxo.Mote.desktop
+          appstreamcli validate --no-net --explain data/io.github.joaotroxo.Mote.metainfo.xml

@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Jelly
+Name=Mote
 GenericName=Jellyfin Client
 Comment=Watch your Jellyfin library
-Exec=jelly
-Icon=io.github.joaotroxo.Jelly
+Exec=mote
+Icon=io.github.joaotroxo.Mote
 Terminal=false
 Categories=AudioVideo;Video;Player;
 Keywords=jellyfin;movies;series;anime;tv;video;

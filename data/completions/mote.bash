@@ -1,8 +1,8 @@
-# Completion for Jelly in bash: install.sh puts it where bash-completion finds
-# it, or add `source <(jelly completions bash)` to ~/.bashrc. Jelly itself
-# says what can come next (jelly __complete), so titles complete too.
+# Completion for Mote in bash: install.sh puts it where bash-completion finds
+# it, or add `source <(mote completions bash)` to ~/.bashrc. Mote itself
+# says what can come next (mote __complete), so titles complete too.
 
-_jelly() {
+_mote() {
     local cur prev words cword
     # The words as typed, not split at a title's colon
     if declare -F _comp_get_words >/dev/null; then
@@ -34,4 +34,4 @@ _jelly() {
     fi
 }
 
-complete -F _jelly jelly
+complete -F _mote mote

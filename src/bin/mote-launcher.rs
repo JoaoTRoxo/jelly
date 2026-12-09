@@ -1,6 +1,6 @@
-//! The jelly.exe at the top of the Windows release's folder. The app is in
+//! The mote.exe at the top of the Windows release's folder. The app is in
 //! runtime\bin, with its DLLs (GLib, GTK and fontconfig find their data one
-//! folder up from them), so that opening the folder shows jelly.exe rather
+//! folder up from them), so that opening the folder shows mote.exe rather
 //! than a few hundred DLLs. This starts it with the same command line and
 //! output, and exits with its exit code.
 
@@ -12,18 +12,18 @@ use std::process::{Command, exit};
 
 fn main() {
     let Ok(launcher) = env::current_exe() else {
-        fail("Couldn't find where jelly.exe is")
+        fail("Couldn't find where mote.exe is")
     };
     let app = launcher
         .with_file_name("runtime")
         .join("bin")
-        .join(format!("jelly{}", env::consts::EXE_SUFFIX));
+        .join(format!("mote{}", env::consts::EXE_SUFFIX));
     #[cfg(windows)]
     windows::share_terminal();
     let mut child = match Command::new(&app).args(env::args_os().skip(1)).spawn() {
         Ok(child) => child,
         Err(e) => fail(&format!(
-            "Couldn't start {} ({e}). Keep jelly.exe in its folder, next to runtime.",
+            "Couldn't start {} ({e}). Keep mote.exe in its folder, next to runtime.",
             app.display()
         )),
     };
@@ -40,7 +40,7 @@ fn fail(message: &str) -> ! {
     #[cfg(windows)]
     windows::show_error(message);
     #[cfg(not(windows))]
-    eprintln!("jelly: {message}");
+    eprintln!("mote: {message}");
     exit(1)
 }
 
@@ -157,7 +157,7 @@ mod windows {
     /// message box
     pub fn show_error(message: &str) {
         if has_output() {
-            eprintln!("jelly: {message}");
+            eprintln!("mote: {message}");
             return;
         }
         const ERROR_ICON: u32 = 0x10;
@@ -167,7 +167,7 @@ mod windows {
                 .chain([0])
                 .collect::<Vec<u16>>()
         };
-        let (text, caption) = (wide(message), wide("Jelly"));
+        let (text, caption) = (wide(message), wide("Mote"));
         unsafe { MessageBoxW(ptr::null_mut(), text.as_ptr(), caption.as_ptr(), ERROR_ICON) };
     }
 }

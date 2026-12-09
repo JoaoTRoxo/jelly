@@ -18,12 +18,12 @@ case $tag in
 esac
 cargo=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
 [ "$cargo" = "$version" ] || fail "Cargo.toml says $cargo, the tag $version"
-grep -A1 '^name = "jelly"$' Cargo.lock | grep -q "^version = \"$version\"$" \
+grep -A1 '^name = "mote"$' Cargo.lock | grep -q "^version = \"$version\"$" \
     || fail "Cargo.lock isn't at $version: run cargo build"
 grep -q "^## \[$version\] - [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}$" CHANGELOG.md \
     || fail "CHANGELOG.md has no '## [$version] - YYYY-MM-DD' section"
-grep -q "<release version=\"$version\" date=\"[0-9-]*\"" data/io.github.joaotroxo.Jelly.metainfo.xml \
-    || fail "data/io.github.joaotroxo.Jelly.metainfo.xml has no release $version"
+grep -q "<release version=\"$version\" date=\"[0-9-]*\"" data/io.github.joaotroxo.Mote.metainfo.xml \
+    || fail "data/io.github.joaotroxo.Mote.metainfo.xml has no release $version"
 # The section, without its heading and the blank lines around it
 awk -v heading="## [$version]" '
     index($0, heading) == 1 { inside = 1; next }

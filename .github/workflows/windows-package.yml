@@ -58,17 +58,22 @@ jobs:
           # needs at hand (none before the first release with updates)
           if ($env:GITHUB_REF -like "refs/tags/v*") {
             & $vpk download github --repoUrl "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY" --outputDir $out
-            if ($LASTEXITCODE) { Write-Host "No release before to make a delta from" }
+            if ($LASTEXITCODE) {
+              Write-Host "No release before to make a delta from"
+            } elseif (-not (Get-ChildItem $out -Filter "io.github.joaotroxo.Mote-*.nupkg" -ErrorAction SilentlyContinue)) {
+              Write-Host "Previous release used a different packId; starting a fresh feed"
+              Remove-Item -Recurse -Force $out
+            }
           }
-          & $vpk pack --packId io.github.joaotroxo.Jelly --packVersion $version --packTitle Jelly `
-            --packAuthors "Jelly contributors" --icon data\windows\jelly.ico --packDir target\windows\setup `
-            --mainExe jelly.exe --runtime win-x64 --outputDir $out --noPortable
+          & $vpk pack --packId io.github.joaotroxo.Mote --packVersion $version --packTitle Mote `
+            --packAuthors "Mote contributors" --icon data\windows\mote.ico --packDir target\windows\setup `
+            --mainExe mote.exe --runtime win-x64 --outputDir $out --noPortable
           if ($LASTEXITCODE) { throw "vpk pack failed" }
           # What the release gets: the zip, the setup, and this version's
           # update packages and feed (an earlier one's stay on its release)
           $publish = New-Item -ItemType Directory target\windows\publish
-          Copy-Item target\windows\jelly-$version-windows-x86_64.zip $publish
-          Copy-Item (Get-ChildItem $out -Filter *-Setup.exe).FullName "$publish\jelly-windows-setup.exe"
+          Copy-Item target\windows\mote-$version-windows-x86_64.zip $publish
+          Copy-Item (Get-ChildItem $out -Filter *-Setup.exe).FullName "$publish\mote-windows-setup.exe"
           Get-ChildItem $out -File | Where-Object { $_.Name -like "*-$version-*.nupkg" -or $_.Name -in "releases.win.json", "assets.win.json", "RELEASES" } |
             Copy-Item -Destination $publish
           Get-ChildItem $out, $publish
@@ -76,7 +81,7 @@ jobs:
         run: |
           smoke=target/windows-smoke
           mkdir -p $smoke
-          cp -r target/windows/Jelly $smoke/app
+          cp -r target/windows/Mote $smoke/app
           # The runner has no GPU: Mesa's software OpenGL (llvmpipe) in place
           # of Windows' OpenGL 1.1, next to the app in this copy only. Not
           # installed before the zip is made, or the zip would take it too
@@ -100,7 +105,7 @@ jobs:
           $smoke = "$PWD\target\windows-smoke"
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           $env:GALLIUM_DRIVER = "llvmpipe"
-          $env:JELLY_MPV_LOG = "all=info"
+          $env:MOTE_MPV_LOG = "all=info"
           # Start `exe` with `arguments`, and after 20 s take a screenshot and
           # check it's still running
           function Run($name, $exe, [string[]]$arguments) {
@@ -114,18 +119,18 @@ jobs:
             [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
             $image.Save("$smoke\$name.png")
             Get-Content "$smoke\$name.err.txt"
-            if ($app.HasExited) { throw "${name}: jelly.exe exited with $($app.ExitCode)" }
+            if ($app.HasExited) { throw "${name}: mote.exe exited with $($app.ExitCode)" }
             Stop-Process $app
           }
-          Run sign-in "$PWD\target\windows\Jelly\jelly.exe"
-          Run play "$smoke\app\jelly.exe" "--play", "$smoke\video.mkv"
+          Run sign-in "$PWD\target\windows\Mote\mote.exe"
+          Run play "$smoke\app\mote.exe" "--play", "$smoke\video.mkv"
           if (-not (Select-String -Quiet -Path "$smoke\play.out.txt" -Pattern "^VO: \[libmpv\]")) {
             Get-Content "$smoke\play.out.txt"
             throw "play: mpv never showed the video"
           }
-          $version = (& target\windows\Jelly\jelly.exe --version | Out-String).Trim()
-          $expected = "jelly " + (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"$').Matches[0].Groups[1].Value
-          if ($version -ne $expected) { throw "jelly.exe --version said '$version', not '$expected'" }
+          $version = (& target\windows\Mote\mote.exe --version | Out-String).Trim()
+          $expected = "mote " + (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"$').Matches[0].Groups[1].Value
+          if ($version -ne $expected) { throw "mote.exe --version said '$version', not '$expected'" }
       - name: Install the setup, and update it
         shell: pwsh
         run: |
@@ -136,37 +141,37 @@ jobs:
           $next = "$($v.Major).$($v.Minor).$($v.Build + 1)"
           $feed = "$PWD\target\windows\update-feed"
           Copy-Item -Recurse target\windows\velopack $feed
-          & "$PWD\target\vpk\vpk.exe" pack --packId io.github.joaotroxo.Jelly --packVersion $next --packTitle Jelly `
-            --packAuthors "Jelly contributors" --icon data\windows\jelly.ico --packDir target\windows\setup `
-            --mainExe jelly.exe --runtime win-x64 --outputDir $feed --noPortable
+          & "$PWD\target\vpk\vpk.exe" pack --packId io.github.joaotroxo.Mote --packVersion $next --packTitle Mote `
+            --packAuthors "Mote contributors" --icon data\windows\mote.ico --packDir target\windows\setup `
+            --mainExe mote.exe --runtime win-x64 --outputDir $feed --noPortable
           if ($LASTEXITCODE) { throw "vpk pack $next failed" }
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          # The setup starts Jelly once it's installed: with --version, which only prints
-          Start-Process target\windows\publish\jelly-windows-setup.exe -Wait `
+          # The setup starts Mote once it's installed: with --version, which only prints
+          Start-Process target\windows\publish\mote-windows-setup.exe -Wait `
             -ArgumentList "--silent", "--log", "$smoke\setup.log", "--", "--version"
-          $root = "$env:LOCALAPPDATA\io.github.joaotroxo.Jelly"
-          $installed = (& "$root\current\jelly.exe" --version | Out-String).Trim()
-          if ($installed -ne "jelly $version") { throw "the installed jelly.exe said '$installed', not 'jelly $version'" }
-          # Jelly downloads the next version in the background...
-          $env:JELLY_UPDATE_FEED = $feed
-          $app = Start-Process "$root\current\jelly.exe" -PassThru `
+          $root = "$env:LOCALAPPDATA\io.github.joaotroxo.Mote"
+          $installed = (& "$root\current\mote.exe" --version | Out-String).Trim()
+          if ($installed -ne "mote $version") { throw "the installed mote.exe said '$installed', not 'mote $version'" }
+          # Mote downloads the next version in the background...
+          $env:MOTE_UPDATE_FEED = $feed
+          $app = Start-Process "$root\current\mote.exe" -PassThru `
             -RedirectStandardOutput "$smoke\update.out.txt" -RedirectStandardError "$smoke\update.err.txt"
           $downloaded = { Get-ChildItem "$root\packages" -Filter "*$next-full.nupkg" -ErrorAction SilentlyContinue }
           # Velopack goes on after the package is in place, putting its new
           # Update.exe next to it, and is done once this version's package is
-          # gone: stopped before that, Jelly can't apply it the next time
+          # gone: stopped before that, Mote can't apply it the next time
           $done = { (& $downloaded) -and -not (Get-ChildItem "$root\packages" -Filter "*-$version-full.nupkg" -ErrorAction SilentlyContinue) }
           for ($i = 0; $i -lt 90 -and -not (& $done); $i++) { Start-Sleep 1 }
           Stop-Process $app -ErrorAction SilentlyContinue
-          if (-not (& $downloaded)) { Get-Content "$smoke\update.err.txt"; throw "Jelly didn't download $next" }
+          if (-not (& $downloaded)) { Get-Content "$smoke\update.err.txt"; throw "Mote didn't download $next" }
           # ...and the next time it starts, it's that version
-          Start-Process "$root\current\jelly.exe"
+          Start-Process "$root\current\mote.exe"
           $updated = { Select-String -Quiet -SimpleMatch $next -Path "$root\current\sq.version" -ErrorAction SilentlyContinue }
           for ($i = 0; $i -lt 90 -and -not (& $updated); $i++) { Start-Sleep 1 }
-          Get-Process jelly -ErrorAction SilentlyContinue | Stop-Process
+          Get-Process mote -ErrorAction SilentlyContinue | Stop-Process
           # Velopack's own log, uploaded with the rest
           Copy-Item "$env:LOCALAPPDATA\velopack\*.log" $smoke -ErrorAction SilentlyContinue
-          if (-not (& $updated)) { throw "Jelly didn't update to $next" }
+          if (-not (& $updated)) { throw "Mote didn't update to $next" }
       - name: Upload the packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

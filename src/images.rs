@@ -20,7 +20,7 @@ thread_local! {
 }
 
 fn cache_dir() -> PathBuf {
-    glib::user_cache_dir().join("jelly").join("images")
+    glib::user_cache_dir().join("mote").join("images")
 }
 
 /// The cached copy's name: the URL's SHA-256, which (unlike Rust's own

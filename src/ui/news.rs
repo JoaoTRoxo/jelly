@@ -1,4 +1,4 @@
-//! What's new: the first time Jelly opens after an update, a line for each
+//! What's new: the first time Mote opens after an update, a line for each
 //! change in the versions since the last one to run. They're the releases'
 //! notes in the AppStream metadata, which software centres show too: short,
 //! under "New" and "Adjustments". CHANGELOG.md has the details.
@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 /// The metadata as this version was built with it: its release for the
 /// version has the notes
-const METAINFO: &str = include_str!("../../data/io.github.joaotroxo.Jelly.metainfo.xml");
+const METAINFO: &str = include_str!("../../data/io.github.joaotroxo.Mote.metainfo.xml");
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// A version's notes: each heading (`<p>New</p>`), if there is one, and the
@@ -91,7 +91,7 @@ fn plain(xml: &str) -> String {
 
 /// What to show on starting `current`, having last run `seen` (empty when it
 /// wasn't kept: before 0.5.0, or on the first start). `used_before`: whether
-/// Jelly kept settings before, which tells an update from a first start.
+/// Mote kept settings before, which tells an update from a first start.
 fn to_show(metainfo: &str, seen: &str, used_before: bool, current: &str) -> Vec<Notes> {
     let first_start = seen.is_empty() && !used_before;
     if seen == current || first_start || update::is_newer(seen, current) {
@@ -148,7 +148,7 @@ fn present(ctx: &Rc<Ctx>, notes: &[Notes]) {
     );
     heading.append(
         &gtk::Label::builder()
-            .label(format!("Jelly {VERSION}"))
+            .label(format!("Mote {VERSION}"))
             .css_classes(["dim-label"])
             .build(),
     );
@@ -158,7 +158,7 @@ fn present(ctx: &Rc<Ctx>, notes: &[Notes]) {
         if notes.len() > 1 {
             content.append(
                 &gtk::Label::builder()
-                    .label(format!("Jelly {}", release.version))
+                    .label(format!("Mote {}", release.version))
                     .xalign(0.0)
                     .css_classes(["title-3"])
                     .build(),

@@ -1,4 +1,4 @@
-//! Jelly: a native GTK and libadwaita Jellyfin client that plays everything
+//! Mote: a native GTK and libadwaita Jellyfin client that plays everything
 //! directly with mpv, never asking the server to transcode.
 
 // No console window behind the app on Windows (the command line attaches to
@@ -19,11 +19,11 @@ mod ui;
 mod update;
 
 use adw::prelude::*;
-use gtk::{gdk, gio, glib};
+use gtk::{gio, glib};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-const APP_ID: &str = "io.github.joaotroxo.Jelly";
+const APP_ID: &str = "io.github.joaotroxo.Mote";
 
 thread_local! {
     static CTX: RefCell<Option<Rc<ui::Ctx>>> = const { RefCell::new(None) };
@@ -32,17 +32,18 @@ thread_local! {
 fn main() -> glib::ExitCode {
     // Installed with the Windows setup: Velopack's steps when installing,
     // updating and uninstalling (which exit), and an update that was
-    // downloaded applied before Jelly starts
+    // downloaded applied before Mote starts
     #[cfg(windows)]
     velopack::VelopackApp::build().run();
+    session::migrate_from_jelly();
     #[cfg(windows)]
-    if connect_output() && std::env::var_os("JELLY_MPV_LOG").is_none() {
+    if connect_output() && std::env::var_os("MOTE_MPV_LOG").is_none() {
         // SAFETY: no other thread is running yet to read the environment
-        unsafe { std::env::set_var("JELLY_MPV_LOG", "all=warn") };
+        unsafe { std::env::set_var("MOTE_MPV_LOG", "all=warn") };
     }
     // glibc gives threads their own pools of memory, up to 8 per core, so
     // each new video's cache could go to a fresh pool while the last one's
-    // sat unused: a few episodes in a row grew Jelly by hundreds of MB. With
+    // sat unused: a few episodes in a row grew Mote by hundreds of MB. With
     // two pools it stays the same size
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     // SAFETY: only changes a setting of glibc's malloc
@@ -58,15 +59,15 @@ fn main() -> glib::ExitCode {
             }
         }
         Err(e) => {
-            eprintln!("jelly: {e}\n\n{}", cli::USAGE);
+            eprintln!("mote: {e}\n\n{}", cli::USAGE);
             return glib::ExitCode::from(2);
         }
     }
 
-    // Jelly's own icons (build.rs), which GtkApplication adds to the icon
-    // theme from /io/github/joaotroxo/Jelly/icons
-    if let Err(e) = gio::resources_register_include!("jelly.gresource") {
-        eprintln!("jelly: {e}");
+    // Mote's own icons (build.rs), which GtkApplication adds to the icon
+    // theme from /io/github/joaotroxo/Mote/icons
+    if let Err(e) = gio::resources_register_include!("mote.gresource") {
+        eprintln!("mote: {e}");
     }
 
     // The rest go to the app: this process's, or the one already running,
@@ -84,37 +85,9 @@ fn main() -> glib::ExitCode {
         .build();
     app.connect_startup(|_| {
         gio::spawn_blocking(images::trim_cache);
-        // Dark unless the system asks for light: better around video
-        let style = adw::StyleManager::default();
-        style.set_color_scheme(adw::ColorScheme::PreferDark);
         // mpv refuses to run with a decimal comma (GTK sets the user's locale)
         unsafe { libc::setlocale(libc::LC_NUMERIC, c"C".as_ptr()) };
-        let Some(display) = gdk::Display::default() else {
-            return;
-        };
-        let css = gtk::CssProvider::new();
-        css.load_from_string(include_str!("style.css"));
-        gtk::style_context_add_provider_for_display(
-            &display,
-            &css,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-        );
-        // The dark palette, while libadwaita is dark
-        let dark = gtk::CssProvider::new();
-        dark.load_from_string(include_str!("style-dark.css"));
-        let follow = move |style: &adw::StyleManager| {
-            if style.is_dark() {
-                gtk::style_context_add_provider_for_display(
-                    &display,
-                    &dark,
-                    gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-                );
-            } else {
-                gtk::style_context_remove_provider_for_display(&display, &dark);
-            }
-        };
-        follow(&style);
-        style.connect_dark_notify(follow);
+        ui::theme::init();
     });
     app.connect_activate(|app| {
         window(app, true);
@@ -128,7 +101,7 @@ fn main() -> glib::ExitCode {
         let command = match cli::parse(args.get(1..).unwrap_or_default()) {
             Ok(command) => command,
             Err(e) => {
-                line.printerr_literal(&format!("jelly: {e}\n"));
+                line.printerr_literal(&format!("mote: {e}\n"));
                 return glib::ExitCode::from(2);
             }
         };
@@ -138,7 +111,7 @@ fn main() -> glib::ExitCode {
         cli::act(&ctx, command, move |result| {
             if let Err(e) = result {
                 c.toast(&e);
-                line.printerr_literal(&format!("jelly: {e}\n"));
+                line.printerr_literal(&format!("mote: {e}\n"));
                 line.set_exit_status(1);
             }
             // The process that sent the command exits now
@@ -191,8 +164,8 @@ fn window(app: &adw::Application, sign_in: bool) -> Rc<ui::Ctx> {
 }
 
 /// Give a Windows app, which has no console window of its own, somewhere to
-/// print: the terminal it was started from, if any, or else jelly.log in
-/// %LOCALAPPDATA%\jelly, started afresh each time. True for the log (then
+/// print: the terminal it was started from, if any, or else mote.log in
+/// %LOCALAPPDATA%\mote, started afresh each time. True for the log (then
 /// mpv's warnings go there too). Output that already goes somewhere, a pipe
 /// or a file, stays as it is.
 #[cfg(windows)]
@@ -233,7 +206,7 @@ fn connect_output() -> bool {
     } else {
         let dir = session::config_dir();
         let _ = std::fs::create_dir_all(&dir);
-        wide(dir.join("jelly.log").as_os_str())
+        wide(dir.join("mote.log").as_os_str())
     };
     let write = wide("w".as_ref());
     unsafe {

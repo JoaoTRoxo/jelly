@@ -31,12 +31,12 @@ impl Tabs {
     pub(super) fn new(ctx: &Rc<Ctx>, home: Rc<HomeTab>) -> (Rc<Tabs>, adw::NavigationPage) {
         let discover = request::Discover::new(ctx);
         let stack = adw::ViewStack::new();
-        stack.add_titled_with_icon(&home.scroller, Some("home"), "Home", "jelly-home-symbolic");
+        stack.add_titled_with_icon(&home.scroller, Some("home"), "Home", "mote-home-symbolic");
         stack.add_titled_with_icon(
             &discover.root,
             Some("discover"),
             "Discover",
-            "jelly-discover-symbolic",
+            "mote-discover-symbolic",
         );
         let switcher = adw::ViewSwitcher::builder()
             .stack(&stack)
@@ -252,6 +252,13 @@ fn menu(ctx: &Rc<Ctx>) -> gtk::MenuButton {
     }
     let seerr = gtk::Box::new(gtk::Orientation::Vertical, 0);
     list.append(&seerr);
+    list.append(&separator());
+    let weak = Rc::downgrade(ctx);
+    list.append(&entry(&popover, "Appearance…", move || {
+        if let Some(ctx) = weak.upgrade() {
+            crate::ui::theme::show(&ctx);
+        }
+    }));
     list.append(&separator());
     let weak = Rc::downgrade(ctx);
     list.append(&entry(&popover, "Sign Out", move || {

@@ -6,7 +6,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
-pub const CLIENT_NAME: &str = "Jelly";
+pub const CLIENT_NAME: &str = "Mote";
 pub const CLIENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const TICKS_PER_SECOND: f64 = 10_000_000.0;
 
@@ -790,7 +790,7 @@ impl Client {
             "EnableTranscoding": false,
             "AutoOpenLiveStream": true,
             "DeviceProfile": {
-                "Name": "Jelly (mpv)",
+                "Name": "Mote (mpv)",
                 "MaxStreamingBitrate": 1_000_000_000,
                 "MaxStaticBitrate": 1_000_000_000,
                 "DirectPlayProfiles": [ { "Type": "Video" }, { "Type": "Audio" } ],

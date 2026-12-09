@@ -1,7 +1,7 @@
 //! A poster card for a movie or show from Seerr, saying what it is to you: a
 //! dark ＋ pill to request it (widening to "＋ Request" on hover or focus), or
 //! a gold badge once it's yours: "Requested", "Downloading 43%"… And which
-//! titles were requested since Jelly started, so that every card and button
+//! titles were requested since Mote started, so that every card and button
 //! for one shows it straight away, wherever it is.
 
 use super::dialogs::quick_request;
@@ -55,7 +55,7 @@ thread_local! {
     static REQUESTS: RefCell<Requests> = RefCell::default();
 }
 
-/// Whether `key` (`Found::key`) was requested since Jelly started
+/// Whether `key` (`Found::key`) was requested since Mote started
 pub(super) fn was_requested(key: (bool, i64)) -> bool {
     REQUESTS.with(|r| r.borrow().done.contains(&key))
 }
@@ -196,7 +196,7 @@ fn request_pill(
     holder: &gtk::Overlay,
     art: &gtk::Overlay,
 ) -> gtk::Button {
-    let icon = gtk::Image::from_icon_name("jelly-add-symbolic");
+    let icon = gtk::Image::from_icon_name("mote-add-symbolic");
     let spinner = adw::Spinner::builder()
         .width_request(16)
         .height_request(16)

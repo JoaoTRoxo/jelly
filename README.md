@@ -1,15 +1,15 @@
-# Jelly
+# Mote
 
-[![CI](https://github.com/JoaoTRoxo/jelly/actions/workflows/ci.yml/badge.svg)](https://github.com/JoaoTRoxo/jelly/actions/workflows/ci.yml)
+[![CI](https://github.com/JoaoTRoxo/mote/actions/workflows/ci.yml/badge.svg)](https://github.com/JoaoTRoxo/mote/actions/workflows/ci.yml)
 
 A native GTK 4 and libadwaita client for [Jellyfin](https://jellyfin.org).
-Jelly plays every file as it is with [mpv](https://mpv.io), so the server
+Mote plays every file as it is with [mpv](https://mpv.io), so the server
 never has to transcode: MKV, 10-bit HEVC, AV1, Opus, FLAC, styled ASS
 subtitles with their fonts and PGS subtitles all play directly, with hardware
 decoding. That suits home servers too slow to transcode, and it keeps the
 picture and sound exactly as they are.
 
-![Jelly's home page](docs/screenshots/home.png)
+![Mote's home page](docs/screenshots/home.png)
 
 <p>
   <img src="docs/screenshots/movie.png" alt="A movie's page" width="49%">
@@ -41,22 +41,22 @@ picture and sound exactly as they are.
 
 ### Linux
 
-Jelly needs GTK 4.16 or newer, libadwaita 1.6 or newer and libmpv: Arch,
+Mote needs GTK 4.16 or newer, libadwaita 1.6 or newer and libmpv: Arch,
 Fedora 41+, Debian 13, Ubuntu 25.04+, openSUSE Tumbleweed and the like.
 (Ubuntu 24.04 and distributions based on it have a libadwaita that's too
 old.) It works on any desktop, GNOME, KDE Plasma or a Wayland compositor, and
 follows its light or dark style.
 
-From a [release](https://github.com/JoaoTRoxo/jelly/releases), with the
+From a [release](https://github.com/JoaoTRoxo/mote/releases), with the
 libraries installed (`gtk4 libadwaita mpv` on Arch, `libgtk-4-1
 libadwaita-1-0 libmpv2` on Debian and Ubuntu):
 
 ```sh
-tar -xzf jelly-*-linux-x86_64.tar.gz
-jelly-*-linux-x86_64/install.sh
+tar -xzf mote-*-linux-x86_64.tar.gz
+mote-*-linux-x86_64/install.sh
 ```
 
-That puts `jelly` in `~/.local/bin`, and its launcher entry and icon in
+That puts `mote` in `~/.local/bin`, and its launcher entry and icon in
 `~/.local/share`. To build it from source instead, with Rust and the
 libraries' development files:
 
@@ -66,31 +66,31 @@ sudo apt install cargo libgtk-4-dev libadwaita-1-dev libmpv-dev    # Debian, Ubu
 ./install.sh
 ```
 
-Either `install.sh` installs elsewhere with `PREFIX=DIR`, and updates Jelly
-when run again. Installed this way, Jelly offers to update itself when
+Either `install.sh` installs elsewhere with `PREFIX=DIR`, and updates Mote
+when run again. Installed this way, Mote offers to update itself when
 there's a new release: Update, then Restart Now.
 
 ### Windows
 
 Download
-[`jelly-windows-setup.exe`](https://github.com/JoaoTRoxo/jelly/releases/latest/download/jelly-windows-setup.exe)
-and run it. It installs Jelly for you alone (no administrator needed), with
-a Start menu and desktop shortcut, and from then on Jelly keeps itself up to
+[`mote-windows-setup.exe`](https://github.com/JoaoTRoxo/mote/releases/latest/download/mote-windows-setup.exe)
+and run it. It installs Mote for you alone (no administrator needed), with
+a Start menu and desktop shortcut, and from then on Mote keeps itself up to
 date: a new release downloads in the background and starts the next time you
-open Jelly. Uninstall it from Settings → Apps.
+open Mote. Uninstall it from Settings → Apps.
 
-Or, without installing, download `jelly-*-windows-x86_64.zip` from a
-[release](https://github.com/JoaoTRoxo/jelly/releases), unzip it anywhere and
-run `Jelly\jelly.exe`. Keep it in its folder: it starts the app in `runtime`,
+Or, without installing, download `mote-*-windows-x86_64.zip` from a
+[release](https://github.com/JoaoTRoxo/mote/releases), unzip it anywhere and
+run `Mote\mote.exe`. Keep it in its folder: it starts the app in `runtime`,
 next to it, which has the libraries it needs. That copy doesn't update
 itself, but says when there's a new release.
 
-Windows warns about either the first time, as Jelly isn't signed: choose
+Windows warns about either the first time, as Mote isn't signed: choose
 More info, then Run anyway.
 
 ### macOS
 
-Jelly should build with Homebrew's `gtk4`, `libadwaita` and `mpv` and
+Mote should build with Homebrew's `gtk4`, `libadwaita` and `mpv` and
 `cargo build --release`, but it hasn't been tried there yet.
 
 ## Using it
@@ -102,6 +102,7 @@ from a device that's signed in.
 | Key | |
 | --- | --- |
 | Ctrl+F | Search |
+| Ctrl+, | Appearance (theme, dark/light, custom CSS) |
 | F5 | Reload the page (on Home, the tab) |
 | Alt+1 / Alt+2 | Home / Discover |
 | Menu, Shift+F10 | A card's menu |
@@ -124,16 +125,16 @@ episode's countdown starts at the end of the video.
 
 What the search finds through Seerr that isn't in the library shows under
 the library's results. A title's **＋** requests it (a movie after a yes, a
-show after picking its seasons) and turns into a gold **Requested**; the
-title itself opens its page. Signing in to Jelly with your password signs in
+show after picking its seasons) and turns into a **Requested** badge; the
+title itself opens its page. Signing in to Mote with your password signs in
 to Seerr too, if it's found; otherwise sign in from Home's menu or the
-Discover tab with your Jellyfin password, once. Jelly keeps Seerr's session,
+Discover tab with your Jellyfin password, once. Mote keeps Seerr's session,
 not the password. It looks for Seerr at `requests.`, `request.`, `seerr.`,
 `jellyseerr.` or `overseerr.` on your server's domain, then on the Jellyfin
 machine at port 5055, and the sign-in dialog can change that.
 
 **Discover**, the tab next to Home (Alt+2; Alt+1 goes back), is there once
-Jelly knows of a Seerr. It shows what isn't in the library yet: a carousel
+Mote knows of a Seerr. It shows what isn't in the library yet: a carousel
 of what's trending, Top Picks for You and Because You Watched … from what
 you've watched lately, then Trending, Popular Movies, Popular Shows and
 Coming Soon. All, Movies and Shows narrow it down, and the last two add
@@ -154,47 +155,48 @@ language's code for Bazarr in brackets (`Requesting subtitles in Portuguese
 ### Command line
 
 ```sh
-jelly continue            # what you were watching: resume it, or the next
+mote continue             # what you were watching: resume it, or the next
                           # episode of the show you finished one of
-jelly play frieren        # a movie or episode, or a show's next episode
-jelly open la la land     # a movie's or show's page
-jelly search frieren      # "description<TAB>ID" lines
-jelly list continue       # also next-up, latest; --json for scripts
-jelly list requests       # what's on its way through Seerr, and how far along
+mote play frieren         # a movie or episode, or a show's next episode
+mote open la la land      # a movie's or show's page
+mote search frieren       # "description<TAB>ID" lines
+mote list continue        # also next-up, latest; --json for scripts
+mote list requests        # what's on its way through Seerr, and how far along
 ```
 
 Tab completes the commands, and in `play` and `open` the movies and shows
-on your server (`jelly play fri` Tab → `jelly play Frieren: Beyond Journey's
+on your server (`mote play fri` Tab → `mote play Frieren: Beyond Journey's
 End`; with nothing typed, what you're watching). `install.sh` sets it up for
 bash and fish; for zsh, add `fpath+=(~/.local/share/zsh/site-functions)` to
 `~/.zshrc` before `compinit`. Or load it from the shell's startup file:
-`source <(jelly completions bash)` or `zsh`, or `jelly completions fish |
+`source <(mote completions bash)` or `zsh`, or `mote completions fish |
 source`.
 
 `continue`, `play` and `open` use the window that's open, if there is one
 (on Windows, they open a window of their own); `search` and `list` print. A
 name can also be an ID from `search` or `list`. To put `continue` on a key,
-give the shortcut the full path, such as `/home/you/.local/bin/jelly continue`:
+give the shortcut the full path, such as `/home/you/.local/bin/mote continue`:
 
 - **KDE Plasma**: System Settings → Keyboard → Shortcuts → Add New → Command
 - **GNOME**: Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts
 - **Sway, Hyprland and other compositors**: a `spawn` or `exec` binding
-- **Windows**: a shortcut to `jelly.exe continue`, with a Shortcut key in its
+- **Windows**: a shortcut to `mote.exe continue`, with a Shortcut key in its
   Properties
 
 ### Files
 
-- `~/.config/jelly/session.json`: the sign-in (readable only by you)
-- `~/.config/jelly/seerr.json`: the Seerr session (readable only by you)
-- `~/.config/jelly/settings.json`: the last server, the volume, Seerr's address
-- `~/.config/jelly/mpv/mpv.conf`: mpv settings of your own, if you make one
-- `~/.cache/jelly/images`: the poster cache
+- `~/.config/mote/session.json`: the sign-in (readable only by you)
+- `~/.config/mote/seerr.json`: the Seerr session (readable only by you)
+- `~/.config/mote/settings.json`: the last server, the volume, Seerr's address, theme
+- `~/.config/mote/style.css`: custom CSS overrides for Mote, if you make one
+- `~/.config/mote/mpv/mpv.conf`: mpv settings of your own, if you make one
+- `~/.cache/mote/images`: the poster cache
 
-On Windows the first four are in `%LOCALAPPDATA%\jelly`, and the poster cache
-in `%LOCALAPPDATA%\Microsoft\Windows\INetCache\jelly`. The setup installs
-Jelly itself in `%LOCALAPPDATA%\io.github.joaotroxo.Jelly`.
+On Windows the first five are in `%LOCALAPPDATA%\mote`, and the poster cache
+in `%LOCALAPPDATA%\Microsoft\Windows\INetCache\mote`. The setup installs
+Mote itself in `%LOCALAPPDATA%\io.github.joaotroxo.Mote`.
 
-When it starts, Jelly asks GitHub for its latest release, to update or to say
+When it starts, Mote asks GitHub for its latest release, to update or to say
 there's a new one. The first time it opens after an update, it shows what's
 new: a line for each change, from the releases' notes in its AppStream
 metadata. It keeps the version in `settings.json` (`last_version`), so it
@@ -202,16 +204,16 @@ only does once.
 
 ## Troubleshooting
 
-- **Playback stutters**: Jelly streams the original file, so playing it needs
+- **Playback stutters**: Mote streams the original file, so playing it needs
   as much bandwidth as the file's bitrate, from the server's upload to your
   connection. A 4K remux can need 60–100 Mbit/s.
-- **Nothing plays, or the wrong tracks**: `JELLY_MPV_LOG=all=v jelly` prints
-  mpv's log, and `JELLY_MPV_OPTIONS="hwdec=no,sid=1"` passes it options of
+- **Nothing plays, or the wrong tracks**: `MOTE_MPV_LOG=all=v mote` prints
+  mpv's log, and `MOTE_MPV_OPTIONS="hwdec=no,sid=1"` passes it options of
   your own (or put them in `mpv.conf`). On Windows, started from its icon,
-  Jelly writes its messages and mpv's warnings to
-  `%LOCALAPPDATA%\jelly\jelly.log` instead. Please include the log when you
-  [report a problem](https://github.com/JoaoTRoxo/jelly/issues).
-- **Windows says it protected your PC**: Jelly isn't signed. Choose More
+  Mote writes its messages and mpv's warnings to
+  `%LOCALAPPDATA%\mote\mote.log` instead. Please include the log when you
+  [report a problem](https://github.com/JoaoTRoxo/mote/issues).
+- **Windows says it protected your PC**: Mote isn't signed. Choose More
   info, then Run anyway.
 
 ## Contributing
@@ -222,6 +224,6 @@ and [SECURITY.md](SECURITY.md) to report a vulnerability privately.
 
 ## License
 
-Jelly is free software: you can redistribute it and modify it under the
+Mote is free software: you can redistribute it and modify it under the
 terms of the [GNU General Public License](LICENSE), version 3 or (at your
 option) any later version.

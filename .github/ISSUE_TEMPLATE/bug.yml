@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Jelly doesn't work as it should.
+description: Something in Mote doesn't work as it should.
 labels: ["bug"]
 body:
   - type: markdown
@@ -11,9 +11,9 @@ body:
   - type: input
     id: version
     attributes:
-      label: Jelly version
-      description: What `jelly --version` prints, or the commit you built.
-      placeholder: jelly 0.1.0
+      label: Mote version
+      description: What `mote --version` prints, or the commit you built.
+      placeholder: mote 0.8.0
     validations:
       required: true
   - type: textarea
@@ -43,9 +43,9 @@ body:
     attributes:
       label: What happened instead
       description: >-
-        For playback problems, run Jelly with `JELLY_MPV_LOG=all=v` and
+        For playback problems, run Mote with `MOTE_MPV_LOG=all=v` and
         include the end of its output. On Windows, include
-        `%LOCALAPPDATA%\jelly\jelly.log`, and for a crash the "Application
+        `%LOCALAPPDATA%\mote\mote.log`, and for a crash the "Application
         Error" entry in Event Viewer (Windows Logs → Application), which
         says what crashed. Screenshots help too.
     validations:

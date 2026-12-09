@@ -1,4 +1,4 @@
-//! Updating a Jelly that install.sh put in place (from a release's tarball,
+//! Updating a Mote that install.sh put in place (from a release's tarball,
 //! or built from the source): the new release's tarball, checked against the
 //! release's SHA256SUMS, installed by its own install.sh into the same place.
 
@@ -16,16 +16,16 @@ const LIMIT: u64 = 64 * 1024 * 1024;
 
 #[derive(Clone)]
 pub struct Tarball {
-    /// jelly-0.4.0-linux-x86_64, the folder in it too
+    /// mote-0.4.0-linux-x86_64, the folder in it too
     name: String,
     url: String,
     sums_url: String,
-    /// Where install.sh put this Jelly (its PREFIX)
+    /// Where install.sh put this Mote (its PREFIX)
     prefix: PathBuf,
 }
 
 impl Tarball {
-    /// The release's tarball for this machine, if this Jelly can be updated
+    /// The release's tarball for this machine, if this Mote can be updated
     /// with it
     pub fn of(release: &Release) -> Option<Tarball> {
         tarball_for(release, std::env::consts::ARCH, prefix()?)
@@ -33,7 +33,7 @@ impl Tarball {
 }
 
 fn tarball_for(release: &Release, arch: &str, prefix: PathBuf) -> Option<Tarball> {
-    let name = format!("jelly-{}-linux-{arch}", release.version);
+    let name = format!("mote-{}-linux-{arch}", release.version);
     let url = |file: &str| {
         let asset = release.assets.iter().find(|a| a.name == file)?;
         Some(asset.browser_download_url.clone())
@@ -46,14 +46,14 @@ fn tarball_for(release: &Release, arch: &str, prefix: PathBuf) -> Option<Tarball
     })
 }
 
-/// Where install.sh put this Jelly, PREFIX/bin/jelly next to its launcher
+/// Where install.sh put this Mote, PREFIX/bin/mote next to its launcher
 /// entry, if it did and it's ours to replace (not a distribution's)
 fn prefix() -> Option<PathBuf> {
     let program = std::env::current_exe().ok()?;
     let bin = program.parent()?;
     let prefix = bin.parent()?;
     let entry = prefix.join(format!("share/applications/{}.desktop", crate::APP_ID));
-    let installed = program.file_name()? == "jelly" && bin.file_name()? == "bin" && entry.is_file();
+    let installed = program.file_name()? == "mote" && bin.file_name()? == "bin" && entry.is_file();
     (installed && writable(bin)).then(|| prefix.to_path_buf())
 }
 
@@ -68,37 +68,37 @@ fn writable(folder: &Path) -> bool {
         .is_ok_and(|info| info.boolean(can_write))
 }
 
-/// "Jelly X is available", with Update
+/// "Mote X is available", with Update
 pub fn offer(ctx: &Rc<Ctx>, version: String, tarball: Tarball) -> adw::Toast {
     let toast = adw::Toast::builder()
-        .title(format!("Jelly {version} is available"))
+        .title(format!("Mote {version} is available"))
         .button_label("Update")
         .build();
     let c = Rc::downgrade(ctx);
     toast.connect_button_clicked(move |_| {
         let Some(ctx) = c.upgrade() else { return };
-        ctx.toast(&format!("Updating Jelly to {version}…"));
+        ctx.toast(&format!("Updating Mote to {version}…"));
         let (c, version, tarball) = (Rc::downgrade(&ctx), version.clone(), tarball.clone());
         glib::spawn_future_local(async move {
             let done = gio::spawn_blocking(move || install(&tarball)).await;
             let Some(ctx) = c.upgrade() else { return };
             match done {
                 Ok(Ok(program)) => ctx.toasts.add_toast(installed(&ctx, &version, program)),
-                Ok(Err(e)) => ctx.toast(&format!("Couldn't update Jelly: {e}")),
-                Err(_) => ctx.toast("Couldn't update Jelly"),
+                Ok(Err(e)) => ctx.toast(&format!("Couldn't update Mote: {e}")),
+                Err(_) => ctx.toast("Couldn't update Mote"),
             }
         });
     });
     toast
 }
 
-/// "Jelly X is installed", with Restart Now: Jelly closes as from its close
+/// "Mote X is installed", with Restart Now: Mote closes as from its close
 /// button (saving where playback stopped), and starts again once it's gone.
 /// Started before, the new one would only hand itself to this one, over
 /// D-Bus.
 fn installed(ctx: &Rc<Ctx>, version: &str, program: PathBuf) -> adw::Toast {
     let toast = adw::Toast::builder()
-        .title(format!("Jelly {version} is installed"))
+        .title(format!("Mote {version} is installed"))
         .button_label("Restart Now")
         .build();
     let c = Rc::downgrade(ctx);
@@ -118,14 +118,14 @@ fn installed(ctx: &Rc<Ctx>, version: &str, program: PathBuf) -> adw::Toast {
         );
         match started {
             Ok(_) => ctx.window.close(),
-            Err(e) => ctx.toast(&format!("Couldn't start Jelly again: {e}")),
+            Err(e) => ctx.toast(&format!("Couldn't start Mote again: {e}")),
         }
     });
     toast
 }
 
 /// Download the tarball, check it, and have its install.sh install it where
-/// this Jelly is: the program, as installed
+/// this Mote is: the program, as installed
 fn install(tarball: &Tarball) -> Result<PathBuf, String> {
     let file = format!("{}.tar.gz", tarball.name);
     let sums = download(&tarball.sums_url)?;
@@ -138,7 +138,7 @@ fn install(tarball: &Tarball) -> Result<PathBuf, String> {
     if !actual.eq_ignore_ascii_case(expected) {
         return Err(format!("{file} doesn't match its checksum"));
     }
-    let work = glib::user_cache_dir().join("jelly").join("update");
+    let work = glib::user_cache_dir().join("mote").join("update");
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     let archive = work.join(&file);
@@ -152,7 +152,7 @@ fn install(tarball: &Tarball) -> Result<PathBuf, String> {
         .arg(work.join(&tarball.name).join("install.sh"))
         .env("PREFIX", &tarball.prefix))?;
     let _ = std::fs::remove_dir_all(&work);
-    Ok(tarball.prefix.join("bin").join("jelly"))
+    Ok(tarball.prefix.join("bin").join("mote"))
 }
 
 fn download(url: &str) -> Result<Vec<u8>, String> {
@@ -199,16 +199,13 @@ mod tests {
 
     #[test]
     fn finds_the_checksum() {
-        let sums = "5fb7  RELEASES\nabc123  jelly-0.4.0-linux-x86_64.tar.gz\n";
+        let sums = "5fb7  RELEASES\nabc123  mote-0.4.0-linux-x86_64.tar.gz\n";
         assert_eq!(
-            checksum_of(sums, "jelly-0.4.0-linux-x86_64.tar.gz"),
+            checksum_of(sums, "mote-0.4.0-linux-x86_64.tar.gz"),
             Some("abc123")
         );
-        assert_eq!(
-            checksum_of("abc *jelly.tar.gz", "jelly.tar.gz"),
-            Some("abc")
-        );
-        assert_eq!(checksum_of(sums, "jelly-0.4.0-linux-aarch64.tar.gz"), None);
+        assert_eq!(checksum_of("abc *mote.tar.gz", "mote.tar.gz"), Some("abc"));
+        assert_eq!(checksum_of(sums, "mote-0.4.0-linux-aarch64.tar.gz"), None);
     }
 
     #[test]
@@ -221,16 +218,16 @@ mod tests {
             version: "0.4.0".into(),
             page: String::new(),
             assets: vec![
-                asset("jelly-0.4.0-linux-x86_64.tar.gz"),
-                asset("jelly-0.4.0-windows-x86_64.zip"),
+                asset("mote-0.4.0-linux-x86_64.tar.gz"),
+                asset("mote-0.4.0-windows-x86_64.zip"),
                 asset("SHA256SUMS"),
             ],
         };
         let tarball = tarball_for(&release, "x86_64", "/home/a/.local".into()).unwrap();
-        assert_eq!(tarball.name, "jelly-0.4.0-linux-x86_64");
+        assert_eq!(tarball.name, "mote-0.4.0-linux-x86_64");
         assert_eq!(
             tarball.url,
-            "https://example.com/jelly-0.4.0-linux-x86_64.tar.gz"
+            "https://example.com/mote-0.4.0-linux-x86_64.tar.gz"
         );
         assert_eq!(tarball.sums_url, "https://example.com/SHA256SUMS");
         // None for this machine

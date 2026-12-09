@@ -37,7 +37,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-package
-          path: target/package/jelly-*-linux-x86_64.tar.gz
+          path: target/package/mote-*-linux-x86_64.tar.gz
           if-no-files-found: error
           retention-days: 7
 
@@ -58,14 +58,14 @@ jobs:
           name: linux-package
       - name: Install it and check it starts
         run: |
-          tar -xzf jelly-*-linux-x86_64.tar.gz
-          dir=$(find . -maxdepth 1 -type d -name 'jelly-*' -print -quit)
-          if ldd "$dir/bin/jelly" | grep 'not found'; then exit 1; fi
+          tar -xzf mote-*-linux-x86_64.tar.gz
+          dir=$(find . -maxdepth 1 -type d -name 'mote-*' -print -quit)
+          if ldd "$dir/bin/mote" | grep 'not found'; then exit 1; fi
           PREFIX="$RUNNER_TEMP/prefix" "$dir/install.sh"
-          version=${dir#./jelly-}
-          test "$("$RUNNER_TEMP/prefix/bin/jelly" --version)" = "jelly ${version%-linux-*}"
-          test -f "$RUNNER_TEMP/prefix/share/applications/io.github.joaotroxo.Jelly.desktop"
-          test -f "$RUNNER_TEMP/prefix/share/metainfo/io.github.joaotroxo.Jelly.metainfo.xml"
-          test -f "$RUNNER_TEMP/prefix/share/bash-completion/completions/jelly"
-          test -f "$RUNNER_TEMP/prefix/share/zsh/site-functions/_jelly"
-          test -f "$RUNNER_TEMP/prefix/share/fish/vendor_completions.d/jelly.fish"
+          version=${dir#./mote-}
+          test "$("$RUNNER_TEMP/prefix/bin/mote" --version)" = "mote ${version%-linux-*}"
+          test -f "$RUNNER_TEMP/prefix/share/applications/io.github.joaotroxo.Mote.desktop"
+          test -f "$RUNNER_TEMP/prefix/share/metainfo/io.github.joaotroxo.Mote.metainfo.xml"
+          test -f "$RUNNER_TEMP/prefix/share/bash-completion/completions/mote"
+          test -f "$RUNNER_TEMP/prefix/share/zsh/site-functions/_mote"
+          test -f "$RUNNER_TEMP/prefix/share/fish/vendor_completions.d/mote.fish"
