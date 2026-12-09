@@ -1,7 +1,7 @@
 #!/bin/sh
-# Make the Windows release: target/windows/Jelly, a folder that runs on any
+# Make the Windows release: target/windows/Mote, a folder that runs on any
 # 64-bit Windows 10 or 11 without installing anything, and
-# target/windows/jelly-VERSION-windows-x86_64.zip of it. Its jelly.exe starts
+# target/windows/mote-VERSION-windows-x86_64.zip of it. Its mote.exe starts
 # the app in runtime\bin, next to every DLL it loads; the data GTK looks for
 # is in runtime too, and the licenses of all that in licenses. Also
 # target/windows/setup, the same for the setup to install (vpk pack, in the
@@ -13,7 +13,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
-out=target/windows/Jelly
+out=target/windows/Mote
 runtime=$out/runtime
 sources=target/windows/sources.txt
 rm -rf target/windows
@@ -28,11 +28,11 @@ take() {
 
 # The app in runtime\bin, where GLib, GTK and fontconfig look for their data
 # one folder up, and the launcher that starts it on top
-cp target/release/jelly.exe "$runtime/bin/"
-cargo build --release --locked --bin jelly-launcher --features windows-launcher
-cp target/release/jelly-launcher.exe "$out/jelly.exe"
+cp target/release/mote.exe "$runtime/bin/"
+cargo build --release --locked --bin mote-launcher --features windows-launcher
+cp target/release/mote-launcher.exe "$out/mote.exe"
 # The launcher can only use Windows' own DLLs: it doesn't see runtime\bin
-if ntldd -R "$out/jelly.exe" | tr '\\' / | grep -i "/${MINGW_PREFIX#/}/bin/"; then
+if ntldd -R "$out/mote.exe" | tr '\\' / | grep -i "/${MINGW_PREFIX#/}/bin/"; then
     echo "The launcher needs those DLLs of MSYS2's" >&2
     exit 1
 fi
@@ -45,7 +45,7 @@ take share/icons/Adwaita share/icons/
 rm -rf "$runtime/share/icons/Adwaita/cursors"
 take share/icons/hicolor/index.theme share/icons/hicolor/
 take etc/fonts etc/
-cp data/io.github.joaotroxo.Jelly.svg "$runtime/share/icons/hicolor/scalable/apps/"
+cp data/io.github.joaotroxo.Mote.svg "$runtime/share/icons/hicolor/scalable/apps/"
 
 # Every DLL all of that needs, from MSYS2's (Windows' own stay out)
 find "$runtime" -name '*.exe' -o -name '*.dll' | while read -r f; do ntldd -R "$f"; done \
@@ -68,7 +68,7 @@ fi
 mkdir "$out/licenses"
 sort -u "$sources" | while read -r f; do pacman -Qqo "$f"; done | sort -u > target/windows/packages.txt
 {
-    echo "Jelly for Windows includes these MSYS2 packages, unchanged. Their build"
+    echo "Mote for Windows includes these MSYS2 packages, unchanged. Their build"
     echo "recipes are at https://github.com/msys2/MINGW-packages and the source code"
     echo "they were built from at https://repo.msys2.org/mingw/sources/."
     echo
@@ -82,18 +82,18 @@ while read -r package; do
 done < target/windows/packages.txt
 cp LICENSE "$out/LICENSE.txt"
 cat > "$out/README.txt" <<EOF
-Jelly $version for Windows
+Mote $version for Windows
 
-Run jelly.exe. Keep it in this folder: it starts the app in runtime\\, which
+Run mote.exe. Keep it in this folder: it starts the app in runtime\\, which
 has the libraries and data it needs. Settings and sign-ins are kept in
-%LOCALAPPDATA%\\jelly.
+%LOCALAPPDATA%\\mote.
 
-Jelly is free software under the GNU General Public License, version 3 or
+Mote is free software under the GNU General Public License, version 3 or
 later (LICENSE.txt). The licenses of what it includes are in licenses\\.
-https://github.com/JoaoTRoxo/jelly
+https://github.com/JoaoTRoxo/mote
 EOF
 
-(cd target/windows && zip -qr "jelly-$version-windows-x86_64.zip" Jelly)
+(cd target/windows && zip -qr "mote-$version-windows-x86_64.zip" Mote)
 
 # What the setup installs: the same with the app on top, as Velopack starts
 # it by name (and the installed folder isn't one people open)
@@ -101,4 +101,4 @@ setup=target/windows/setup
 mkdir "$setup"
 cp -r "$runtime/bin/." "$setup/"
 cp -r "$runtime/lib" "$runtime/share" "$runtime/etc" "$out/licenses" "$out/LICENSE.txt" "$setup/"
-echo "target/windows/jelly-$version-windows-x86_64.zip: $(du -sh "$out" | cut -f1) unzipped"
+echo "target/windows/mote-$version-windows-x86_64.zip: $(du -sh "$out" | cut -f1) unzipped"

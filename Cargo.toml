@@ -1,16 +1,16 @@
 [package]
-name = "jelly"
-version = "0.7.1"
+name = "mote"
+version = "0.8.0"
 edition = "2024"
 rust-version = "1.88"
 description = "A native GTK and libadwaita Jellyfin client that plays everything directly with mpv"
 license = "GPL-3.0-or-later"
-repository = "https://github.com/JoaoTRoxo/jelly"
+repository = "https://github.com/JoaoTRoxo/mote"
 readme = "README.md"
 keywords = ["jellyfin", "gtk", "libadwaita", "mpv", "media-player"]
 categories = ["multimedia::video"]
 publish = false
-default-run = "jelly"
+default-run = "mote"
 
 [dependencies]
 adw = { package = "libadwaita", version = "0.8", features = ["v1_6"] }
@@ -24,19 +24,19 @@ serde_json = "1"
 ureq = { version = "3.4", features = ["json"] }
 
 [target.'cfg(windows)'.dependencies]
-# Installing and updating the Windows setup's Jelly. Pinned: Cargo takes its
+# Installing and updating the Windows setup's Mote. Pinned: Cargo takes its
 # versions (1.3.39-g8d2844f) for pre-releases
 velopack = "=1.3.39-g8d2844f"
 
 [features]
 # Development: render the window to a PNG (tools/screenshot.sh)
 screenshot = []
-# The Windows release's jelly.exe, which starts the app in its runtime folder
+# The Windows release's mote.exe, which starts the app in its runtime folder
 # (tools/windows-bundle.sh builds it)
 windows-launcher = []
 
 [[bin]]
-name = "jelly-launcher"
+name = "mote-launcher"
 required-features = ["windows-launcher"]
 
 [profile.release]

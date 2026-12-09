@@ -1,6 +1,6 @@
-# AGENTS.md: Jelly
+# AGENTS.md: Mote
 
-Jelly is a GTK 4 / libadwaita Jellyfin client in Rust that plays everything
+Mote is a GTK 4 / libadwaita Jellyfin client in Rust that plays everything
 directly with libmpv's render API. [CONTRIBUTING.md](CONTRIBUTING.md) has the
 layout of the code, the checks, the commit style and the release steps; this
 file adds what's easy to get wrong.

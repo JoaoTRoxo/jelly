@@ -1,5 +1,5 @@
-//! The saved sign-in and settings, in ~/.config/jelly (on Windows,
-//! %LOCALAPPDATA%\jelly), readable only by the user.
+//! The saved sign-in and settings, in ~/.config/mote (on Windows,
+//! %LOCALAPPDATA%\mote), readable only by the user.
 
 use gtk::glib;
 use serde::{Deserialize, Serialize};
@@ -39,6 +39,36 @@ pub struct Settings {
     pub show_tracks: HashMap<String, ShowTracks>,
     /// The version that last ran, to say what's new after an update
     pub last_version: String,
+    /// Color scheme and theme palette
+    pub appearance: Appearance,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Appearance {
+    pub scheme: ColorScheme,
+    pub theme: Theme,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ColorScheme {
+    #[default]
+    Dark,
+    Light,
+    System,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Theme {
+    #[default]
+    Mote,
+    System,
+    Gold,
+    Cobalt,
+    Ember,
+    Sage,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -76,6 +106,7 @@ impl Default for Settings {
             seerr_url: String::new(),
             show_tracks: HashMap::new(),
             last_version: String::new(),
+            appearance: Appearance::default(),
         }
     }
 }
@@ -96,7 +127,27 @@ impl Settings {
 }
 
 pub fn config_dir() -> PathBuf {
-    glib::user_config_dir().join("jelly")
+    glib::user_config_dir().join("mote")
+}
+
+/// Temporary for 0.8.0: move old Jelly config and cache directories to Mote
+/// once so existing users stay signed in without leaving stale `jelly` folders
+/// behind. Remove after the transition.
+pub fn migrate_from_jelly() {
+    move_dir_if_needed(
+        &glib::user_config_dir().join("jelly"),
+        &glib::user_config_dir().join("mote"),
+    );
+    move_dir_if_needed(
+        &glib::user_cache_dir().join("jelly"),
+        &glib::user_cache_dir().join("mote"),
+    );
+}
+
+fn move_dir_if_needed(old: &std::path::Path, new: &std::path::Path) {
+    if !new.exists() && old.is_dir() {
+        let _ = fs::rename(old, new);
+    }
 }
 
 fn write_private(name: &str, contents: &[u8]) -> std::io::Result<()> {
@@ -219,5 +270,36 @@ mod tests {
         let mut settings = Settings::default();
         assert!(!settings.switch_server("https://one.example"));
         assert_eq!(settings.last_server, "https://one.example");
+    }
+
+    #[test]
+    fn appearance_defaults_when_missing_from_settings_json() {
+        let parsed: Settings = serde_json::from_str(r#"{"volume": 80.0}"#).unwrap();
+        assert_eq!(parsed.appearance, Appearance::default());
+        assert_eq!(parsed.appearance.scheme, ColorScheme::Dark);
+        assert_eq!(parsed.appearance.theme, Theme::Mote);
+    }
+
+    #[test]
+    fn migrates_old_directory_only_when_new_is_absent() {
+        let base =
+            std::env::temp_dir().join(format!("mote-migrate-test-{}", glib::uuid_string_random()));
+        let old = base.join("jelly");
+        let new = base.join("mote");
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join("settings.json"), "{}").unwrap();
+
+        move_dir_if_needed(&old, &new);
+        assert!(!old.exists());
+        assert!(new.join("settings.json").is_file());
+
+        // If both exist, leave the new directory untouched
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join("other.json"), "{}").unwrap();
+        move_dir_if_needed(&old, &new);
+        assert!(old.exists());
+        assert!(!new.join("other.json").exists());
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

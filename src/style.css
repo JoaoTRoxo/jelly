@@ -1,8 +1,39 @@
-/* Palette: the icon's gold (in dark mode, also its deep plum: style-dark.css).
-   libadwaita derives the rest (text accent, focus rings) */
-:root {
-  --accent-bg-color: #f0a92b;
-  --accent-fg-color: rgb(0 0 0 / 85%);
+/* Base layout & widget styles. Theme palette variables are loaded dynamically
+   in src/ui/theme.rs (and may be overridden in ~/.config/mote/style.css). */
+
+/* Appearance dialog: circular theme swatches */
+.theme-swatch {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid alpha(currentColor, 0.22);
+  transition: transform 120ms ease-out, border-color 120ms ease-out;
+}
+.theme-swatch:hover {
+  transform: scale(1.08);
+}
+.theme-swatch:checked {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 2px var(--window-bg-color), 0 0 0 4px var(--accent-color);
+}
+.theme-swatch-mote {
+  background-image: linear-gradient(135deg, #f2f4f8 50%, #1c1f29 50%);
+}
+.theme-swatch-system {
+  background-image: linear-gradient(135deg, #5c9df5 0%, #9b7cf6 50%, #f0826b 100%);
+}
+.theme-swatch-gold {
+  background-image: linear-gradient(135deg, #f0a92b 55%, #262030 55%);
+}
+.theme-swatch-cobalt {
+  background-image: linear-gradient(135deg, #6ea8ff 55%, #161d2b 55%);
+}
+.theme-swatch-ember {
+  background-image: linear-gradient(135deg, #f06a5c 55%, #24191c 55%);
+}
+.theme-swatch-sage {
+  background-image: linear-gradient(135deg, #6bc49c 55%, #17231d 55%);
 }
 
 /* Player */
@@ -66,7 +97,7 @@
   opacity: 1;
 }
 .video-subtitle.subtitle-active {
-  background-color: rgb(16 12 22 / 78%);
+  background-color: rgb(17 19 25 / 80%);
 }
 .video-subtitle selection {
   background-color: var(--accent-bg-color);
@@ -76,7 +107,7 @@
 .seek-time {
   padding: 4px 9px;
   border-radius: 6px;
-  background-color: rgb(16 12 22 / 88%);
+  background-color: rgb(17 19 25 / 90%);
   color: white;
 }
 /* The seek bar: a line filled up to where the video is, with a dot there
@@ -130,7 +161,7 @@
 .up-next {
   padding: 16px 16px 20px 16px;
   border-radius: 18px;
-  background-color: rgb(16 12 22 / 88%);
+  background-color: rgb(17 19 25 / 90%);
   box-shadow: 0 10px 30px rgb(0 0 0 / 50%);
   color: white;
 }
@@ -210,7 +241,7 @@ picture.image-loading {
 }
 /* What can be requested from Seerr: a dark ＋ pill on the card's corner
    (beside the card's button, not in it), widening to "＋ Request" on hover
-   or focus, and lifting with the picture. Gold badges are for what's yours */
+   or focus, and lifting with the picture. Accent badges are for what's yours */
 .requestable:hover > .card-button .art,
 .requestable:focus-within > .card-button .art {
   transform: translateY(-4px);

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.joaotroxo.Jelly</id>
+  <id>io.github.joaotroxo.Mote</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
 
-  <name>Jelly</name>
+  <name>Mote</name>
   <summary>Watch your Jellyfin library</summary>
   <developer id="io.github.joaotroxo">
     <name>Joao Roxo</name>
@@ -12,7 +12,7 @@
 
   <description>
     <p>
-      Jelly is a native client for Jellyfin media servers. It plays every file
+      Mote is a native client for Jellyfin media servers. It plays every file
       as it is with mpv, so the server never has to transcode: MKV, 10-bit HEVC,
       AV1, Opus, FLAC, styled ASS subtitles with their fonts and PGS subtitles
       all play directly, with hardware decoding.
@@ -29,27 +29,27 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/JoaoTRoxo/jelly/main/docs/screenshots/home.png</image>
+      <image>https://raw.githubusercontent.com/JoaoTRoxo/mote/main/docs/screenshots/home.png</image>
       <caption>Home, with what's new and what you're watching</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/JoaoTRoxo/jelly/main/docs/screenshots/movie.png</image>
+      <image>https://raw.githubusercontent.com/JoaoTRoxo/mote/main/docs/screenshots/movie.png</image>
       <caption>A movie's page</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/JoaoTRoxo/jelly/main/docs/screenshots/show.png</image>
+      <image>https://raw.githubusercontent.com/JoaoTRoxo/mote/main/docs/screenshots/show.png</image>
       <caption>A show's episodes</caption>
     </screenshot>
   </screenshots>
 
-  <launchable type="desktop-id">io.github.joaotroxo.Jelly.desktop</launchable>
+  <launchable type="desktop-id">io.github.joaotroxo.Mote.desktop</launchable>
   <provides>
-    <binary>jelly</binary>
+    <binary>mote</binary>
   </provides>
 
-  <url type="homepage">https://github.com/JoaoTRoxo/jelly</url>
-  <url type="bugtracker">https://github.com/JoaoTRoxo/jelly/issues</url>
-  <url type="vcs-browser">https://github.com/JoaoTRoxo/jelly</url>
+  <url type="homepage">https://github.com/JoaoTRoxo/mote</url>
+  <url type="bugtracker">https://github.com/JoaoTRoxo/mote/issues</url>
+  <url type="vcs-browser">https://github.com/JoaoTRoxo/mote</url>
 
   <content_rating type="oars-1.1"/>
   <supports>
@@ -61,11 +61,26 @@
   </requires>
 
   <branding>
-    <color type="primary" scheme_preference="light">#ffd76a</color>
-    <color type="primary" scheme_preference="dark">#8a4b07</color>
+    <color type="primary" scheme_preference="light">#e8ebf2</color>
+    <color type="primary" scheme_preference="dark">#242733</color>
   </branding>
 
   <releases>
+    <release version="0.8.0" date="2026-12-09">
+      <description>
+        <p>New</p>
+        <ul>
+          <li>Appearance dialog (Ctrl+,) with Dark, Light, and System modes</li>
+          <li>Six built-in themes, including System accent and classic Gold</li>
+          <li>Custom user stylesheet (style.css) with live reload</li>
+        </ul>
+        <p>Adjustments</p>
+        <ul>
+          <li>Renamed Jelly to Mote with a new icon and monochrome palette</li>
+          <li>Existing Jelly settings and sign-ins migrate automatically</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.1" date="2026-12-08">
       <description>
         <p>New</p>

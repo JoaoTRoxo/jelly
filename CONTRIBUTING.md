@@ -1,7 +1,7 @@
-# Contributing to Jelly
+# Contributing to Mote
 
 Thanks for helping. Bug reports and ideas go in
-[GitHub Issues](https://github.com/JoaoTRoxo/jelly/issues); for anything
+[GitHub Issues](https://github.com/JoaoTRoxo/mote/issues); for anything
 bigger than a fix, open an issue first so we can agree on the approach before
 you spend time on it. Security problems go through [SECURITY.md](SECURITY.md)
 instead, privately.
@@ -18,7 +18,7 @@ cargo run -- --play FILE       # play a local file, without a server
 cargo test
 ```
 
-`JELLY_MPV_LOG=all=v` prints mpv's log, and `JELLY_MPV_OPTIONS="sid=1,hwdec=no"`
+`MOTE_MPV_LOG=all=v` prints mpv's log, and `MOTE_MPV_OPTIONS="sid=1,hwdec=no"`
 passes mpv options of your own.
 
 `tools/screenshot.sh NAME [ARGS]` saves `target/screenshots/NAME.png` from a
@@ -31,13 +31,13 @@ On Windows, build in an [MSYS2](https://www.msys2.org) UCRT64 shell:
 ```sh
 pacman -S zip mingw-w64-ucrt-x86_64-{rust,gtk4,libadwaita,mpv,pkgconf,ntldd,librsvg,webp-pixbuf-loader}
 cargo build --release
-tools/windows-bundle.sh        # target/windows/Jelly, which runs outside MSYS2
+tools/windows-bundle.sh        # target/windows/Mote, which runs outside MSYS2
 ```
 
 The setup is made from `target/windows/setup` with Velopack's `vpk pack`, as
 in the [Windows package workflow](.github/workflows/windows-package.yml),
-which also installs it and updates it. An installed Jelly takes its updates
-from GitHub's releases, or from `JELLY_UPDATE_FEED` (a folder or address
+which also installs it and updates it. An installed Mote takes its updates
+from GitHub's releases, or from `MOTE_UPDATE_FEED` (a folder or address
 with a `releases.win.json`) for testing.
 
 ## The code
@@ -46,12 +46,12 @@ with a `releases.win.json`) for testing.
   main thread through `ui::run`)
 - `src/seerr.rs`: the Seerr client
 - `src/mpv.rs`: the libmpv bindings, its client API and its OpenGL render API
-- `src/update.rs`: updating the Windows setup's Jelly (through Velopack),
+- `src/update.rs`: updating the Windows setup's Mote (through Velopack),
   and saying there's a new release anywhere else
 - `src/cli.rs`: the command line, and `src/completion.rs` its completion in
   bash, zsh and fish (the scripts, in `data/completions/`, ask
-  `jelly __complete` what comes next)
-- `src/bin/jelly-launcher.rs`: the Windows release's `jelly.exe`, which
+  `mote __complete` what comes next)
+- `src/bin/mote-launcher.rs`: the Windows release's `mote.exe`, which
   starts the app in its `runtime` folder
 - `src/session.rs`: the saved sign-ins and settings
 - `src/images.rs`: posters, fetched off the main thread and cached
@@ -95,8 +95,8 @@ the app and try it; say in the pull request what you tried, and on what
 1. In a pull request, move CHANGELOG.md's Unreleased entries under a new
    `## [X.Y.Z] - YYYY-MM-DD` heading (and update the links at its end), set
    `version` in `Cargo.toml` (then `cargo build`, for `Cargo.lock`), and add
-   the release to `data/io.github.joaotroxo.Jelly.metainfo.xml`. Its
-   description is what Jelly's What's New shows after the update: a short
+   the release to `data/io.github.joaotroxo.Mote.metainfo.xml`. Its
+   description is what Mote's What's New shows after the update: a short
    line for each change, saying only what was done ("Memory usage
    improved"), in a `<ul>` under `<p>New</p>` and under `<p>Adjustments</p>`.
    `tools/release-check.sh vX.Y.Z` checks they agree.
@@ -104,7 +104,7 @@ the app and try it; say in the pull request what you tried, and on what
    push it:
 
    ```sh
-   git tag -a vX.Y.Z -m "Jelly X.Y.Z"
+   git tag -a vX.Y.Z -m "Mote X.Y.Z"
    git push origin vX.Y.Z
    ```
 
@@ -112,11 +112,11 @@ the app and try it; say in the pull request what you tried, and on what
    again, runs the checks, builds the Linux tarball, the Windows zip and the
    Windows setup with its update packages, starts them, and publishes them
    with their SHA-256 checksums and the changelog's notes. Installed copies
-   of Jelly then update to it. Running the workflow by hand builds the packages
+   of Mote then update to it. Running the workflow by hand builds the packages
    without publishing.
 
 ## License
 
 By contributing, you agree that your contributions are licensed under the
 [GNU General Public License](LICENSE), version 3 or later, like the rest of
-Jelly.
+Mote.

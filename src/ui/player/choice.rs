@@ -14,7 +14,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for Choice {
-        const NAME: &'static str = "JellyChoice";
+        const NAME: &'static str = "MoteChoice";
         type Type = super::Choice;
         type ParentType = gtk::CheckButton;
     }

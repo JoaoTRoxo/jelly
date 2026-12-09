@@ -1,5 +1,5 @@
 name: Idea
-description: Something Jelly could do, or do better.
+description: Something Mote could do, or do better.
 labels: ["enhancement"]
 body:
   - type: textarea
@@ -12,7 +12,7 @@ body:
   - type: textarea
     id: idea
     attributes:
-      label: How Jelly could help
+      label: How Mote could help
       description: What you have in mind, and anything you've seen elsewhere that works well.
   - type: textarea
     id: alternatives

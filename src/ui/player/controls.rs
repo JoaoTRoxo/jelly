@@ -147,11 +147,10 @@ impl Controls {
             .orientation(gtk::Orientation::Vertical)
             .spacing(2)
             .build();
-        // Adwaita's audio-x-generic-symbolic, under a name of Jelly's own: a
+        // Adwaita's audio-x-generic-symbolic, under a name of Mote's own: a
         // theme without it (KDE's Breeze) gave its file type's icon instead,
         // in a fixed colour
-        let audio_button =
-            menu_button("jelly-audio-symbolic", "Audio (A)", &scrolling(&audio_list));
+        let audio_button = menu_button("mote-audio-symbolic", "Audio (A)", &scrolling(&audio_list));
         let subs_list = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .spacing(2)

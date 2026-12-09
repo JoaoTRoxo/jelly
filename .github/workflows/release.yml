@@ -94,6 +94,6 @@ jobs:
         run: |
           # One name a line, none with spaces
           gh release create "$TAG" --verify-tag --draft \
-            --title "Jelly ${TAG#v}" --notes-file notes.md \
+            --title "Mote ${TAG#v}" --notes-file notes.md \
             $(cat "$RUNNER_TEMP/assets.txt") SHA256SUMS
           gh release edit "$TAG" --draft=false --latest

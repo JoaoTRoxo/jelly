@@ -187,7 +187,7 @@ impl GenrePage {
 
     fn show_nothing(&self) {
         let status = adw::StatusPage::builder()
-            .icon_name("jelly-discover-symbolic")
+            .icon_name("mote-discover-symbolic")
             .title("Nothing to request here")
             .description("Everything Seerr has in this genre is in your library or requested")
             .vexpand(true)

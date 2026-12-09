@@ -1,5 +1,5 @@
-//! Build data/resources (Jelly's own icons) into the app, with GLib's
-//! glib-compile-resources. And on Windows, give jelly.exe its icon and the
+//! Build data/resources (Mote's own icons) into the app, with GLib's
+//! glib-compile-resources. And on Windows, give mote.exe its icon and the
 //! name and version Explorer and Task Manager show, as a resource compiled by
 //! windres (from MinGW's binutils; set WINDRES to use another).
 
@@ -12,13 +12,13 @@ fn main() {
     windows_resource();
 }
 
-/// For `gio::resources_register_include!("jelly.gresource")`
+/// For `gio::resources_register_include!("mote.gresource")`
 fn compile_resources() {
     println!("cargo::rerun-if-changed=data/resources");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     let status = Command::new("glib-compile-resources")
         .args(["--sourcedir", "data/resources", "--target"])
-        .arg(out.join("jelly.gresource"))
+        .arg(out.join("mote.gresource"))
         .arg("data/resources/resources.gresource.xml")
         .status()
         .unwrap_or_else(|e| panic!("couldn't run glib-compile-resources: {e}"));
@@ -26,7 +26,7 @@ fn compile_resources() {
 }
 
 fn windows_resource() {
-    println!("cargo::rerun-if-changed=data/windows/jelly.ico");
+    println!("cargo::rerun-if-changed=data/windows/mote.ico");
     println!("cargo::rerun-if-env-changed=WINDRES");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
@@ -39,8 +39,7 @@ fn windows_resource() {
         number("MINOR"),
         number("PATCH")
     );
-    let icon =
-        PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("data/windows/jelly.ico");
+    let icon = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("data/windows/mote.ico");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     let script = format!(
         r#"1 ICON "{icon}"
@@ -54,11 +53,11 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "Jelly"
-      VALUE "ProductName", "Jelly"
+      VALUE "FileDescription", "Mote"
+      VALUE "ProductName", "Mote"
       VALUE "FileVersion", "{version}"
       VALUE "ProductVersion", "{version}"
-      VALUE "OriginalFilename", "jelly.exe"
+      VALUE "OriginalFilename", "mote.exe"
       VALUE "LegalCopyright", "GPL-3.0-or-later"
     END
   END
@@ -70,11 +69,11 @@ END
 "#,
         icon = icon.display().to_string().replace('\\', "/"),
     );
-    std::fs::write(out.join("jelly.rc"), script).unwrap();
-    let object = out.join("jelly-resources.o");
+    std::fs::write(out.join("mote.rc"), script).unwrap();
+    let object = out.join("mote-resources.o");
     let windres = env::var("WINDRES").unwrap_or_else(|_| "windres".into());
     let status = Command::new(&windres)
-        .arg(out.join("jelly.rc"))
+        .arg(out.join("mote.rc"))
         .args(["--output-format", "coff", "--output"])
         .arg(&object)
         .status()

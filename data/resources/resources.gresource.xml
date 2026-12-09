@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Built into jelly by build.rs. GtkApplication adds the icons folder to
+<!-- Built into mote by build.rs. GtkApplication adds the icons folder to
      the icon theme -->
 <gresources>
-  <gresource prefix="/io/github/joaotroxo/Jelly">
-    <file>icons/scalable/actions/jelly-add-symbolic.svg</file>
-    <file>icons/scalable/actions/jelly-audio-symbolic.svg</file>
-    <file>icons/scalable/actions/jelly-discover-symbolic.svg</file>
-    <file>icons/scalable/actions/jelly-home-symbolic.svg</file>
+  <gresource prefix="/io/github/joaotroxo/Mote">
+    <file>icons/scalable/actions/mote-add-symbolic.svg</file>
+    <file>icons/scalable/actions/mote-audio-symbolic.svg</file>
+    <file>icons/scalable/actions/mote-discover-symbolic.svg</file>
+    <file>icons/scalable/actions/mote-home-symbolic.svg</file>
   </gresource>
 </gresources>

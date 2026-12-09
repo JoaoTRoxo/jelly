@@ -265,11 +265,11 @@ fn start_mpv(volume: f64) -> Result<Mpv, String> {
     let mpv_dir = session::config_dir().join("mpv");
     let volume = volume.to_string();
     let user_agent = format!("{}/{}", api::CLIENT_NAME, api::CLIENT_VERSION);
-    let log_level = std::env::var("JELLY_MPV_LOG").ok();
+    let log_level = std::env::var("MOTE_MPV_LOG").ok();
     let mut options = vec![
         ("vo", "libmpv"),
         ("hwdec", HWDEC),
-        // An mpv.conf in ~/.config/jelly/mpv is applied, if you make one
+        // An mpv.conf in ~/.config/mote/mpv is applied, if you make one
         ("config-dir", mpv_dir.to_str().unwrap_or("")),
         ("config", "yes"),
         ("load-scripts", "no"),
@@ -303,11 +303,11 @@ fn start_mpv(volume: f64) -> Result<Mpv, String> {
         Some(level) => options.extend([("terminal", "yes"), ("msg-level", level.as_str())]),
         None => options.push(("terminal", "no")),
     }
-    // For debugging: JELLY_MPV_OPTIONS="sid=1,hwdec=no"
-    let extra = std::env::var("JELLY_MPV_OPTIONS").unwrap_or_default();
+    // For debugging: MOTE_MPV_OPTIONS="sid=1,hwdec=no"
+    let extra = std::env::var("MOTE_MPV_OPTIONS").unwrap_or_default();
     options.extend(extra.split(',').filter_map(|kv| kv.split_once('=')));
     let mpv = Mpv::new(&options)?;
-    // Jelly draws the second subtitles (see stacking): mpv decodes them.
+    // Mote draws the second subtitles (see stacking): mpv decodes them.
     // Set once started: an older mpv without the option would fail to start
     let _ = mpv.set("secondary-sub-visibility", "no");
     for (name, format) in [

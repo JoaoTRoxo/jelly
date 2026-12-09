@@ -1,4 +1,4 @@
-//! What the Jellyfin and Seerr clients share for HTTP: an agent with Jelly's
+//! What the Jellyfin and Seerr clients share for HTTP: an agent with Mote's
 //! user agent and timeouts, and limits on how much a reply may be.
 
 use serde::de::DeserializeOwned;
@@ -12,7 +12,7 @@ const JSON_LIMIT: u64 = 256 * 1024 * 1024;
 /// The most an image is read of
 const IMAGE_LIMIT: u64 = 32 * 1024 * 1024;
 
-/// An agent that sends Jelly's user agent (proxies in front of servers may
+/// An agent that sends Mote's user agent (proxies in front of servers may
 /// turn away unknown ones) and gives up on a server that stops answering.
 /// Error statuses come back as replies, so that their bodies can say what
 /// went wrong. `limit` bounds each whole call, if given.

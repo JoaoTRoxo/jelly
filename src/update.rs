@@ -1,6 +1,6 @@
-//! Keeping Jelly up to date. Installed with the Windows setup, Jelly updates
+//! Keeping Mote up to date. Installed with the Windows setup, Mote updates
 //! itself (through Velopack): a newer release on GitHub is downloaded in the
-//! background and starts with Jelly the next time, or right away from the
+//! background and starts with Mote the next time, or right away from the
 //! toast. On Linux, installed by install.sh, the toast offers to install the
 //! new release the same way (see tarball.rs). Anywhere else (the Windows zip,
 //! a distribution's package, a build of the source run in place), the toast
@@ -22,7 +22,7 @@ enum Found {
     /// Downloaded, and started the next time
     #[cfg(windows)]
     Ready(Box<velopack::UpdateInfo>),
-    /// To install over this Jelly, as install.sh did
+    /// To install over this Mote, as install.sh did
     #[cfg(target_os = "linux")]
     Installable {
         version: String,
@@ -47,7 +47,7 @@ pub fn check(ctx: &Rc<Ctx>) {
             Found::Installable { version, tarball } => tarball::offer(&ctx, version, tarball),
             Found::Available { version, page } => {
                 let toast = adw::Toast::builder()
-                    .title(format!("Jelly {version} is available"))
+                    .title(format!("Mote {version} is available"))
                     .button_label("What's New")
                     .build();
                 let window = ctx.window.downgrade();
@@ -136,18 +136,18 @@ pub fn is_newer(tag: &str, current: &str) -> bool {
     matches!((numbers(tag), numbers(current)), (Some(tag), Some(current)) if tag > current)
 }
 
-/// Jelly as the Windows setup installed it, which Velopack updates
+/// Mote as the Windows setup installed it, which Velopack updates
 #[cfg(windows)]
 mod installed {
     use super::*;
     use velopack::sources::{AutoSource, GithubSource};
     use velopack::{UpdateCheck, UpdateInfo, UpdateManager};
 
-    /// Velopack, if the setup installed this Jelly. JELLY_UPDATE_FEED (a
+    /// Velopack, if the setup installed this Mote. MOTE_UPDATE_FEED (a
     /// folder or address of releases.win.json) stands in for GitHub, for
     /// testing.
     pub fn manager() -> Option<UpdateManager> {
-        match std::env::var("JELLY_UPDATE_FEED") {
+        match std::env::var("MOTE_UPDATE_FEED") {
             Ok(feed) => UpdateManager::new(AutoSource::new(&feed), None, None),
             Err(_) => UpdateManager::new(GithubSource::new(REPOSITORY, None, false), None, None),
         }
@@ -168,7 +168,7 @@ mod installed {
             Ok(()) => Some(update),
             Err(e) => {
                 eprintln!(
-                    "couldn't download Jelly {}: {e}",
+                    "couldn't download Mote {}: {e}",
                     update.TargetFullRelease.Version
                 );
                 None
@@ -176,13 +176,13 @@ mod installed {
         }
     }
 
-    /// Say it starts the next time, or now: Jelly closes as from its close
+    /// Say it starts the next time, or now: Mote closes as from its close
     /// button (saving where playback stopped), and Velopack starts it again
     /// once it's updated
     pub fn ready(ctx: &Rc<Ctx>, update: UpdateInfo) -> adw::Toast {
         let toast = adw::Toast::builder()
             .title(format!(
-                "Jelly {} starts the next time you open it",
+                "Mote {} starts the next time you open it",
                 update.TargetFullRelease.Version
             ))
             .button_label("Restart Now")
@@ -194,7 +194,7 @@ mod installed {
             };
             match manager.wait_exit_then_apply_updates(&update, true, true, Vec::<String>::new()) {
                 Ok(()) => ctx.window.close(),
-                Err(e) => ctx.toast(&format!("Couldn't update Jelly: {e}")),
+                Err(e) => ctx.toast(&format!("Couldn't update Mote: {e}")),
             }
         });
         toast

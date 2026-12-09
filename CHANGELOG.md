@@ -1,10 +1,42 @@
 # Changelog
 
-All notable changes to Jelly are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Jelly uses
+All notable changes to Mote (formerly Jelly) are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Mote uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.8.0] - 2026-12-09
+
+### Added
+
+- **Appearance & custom themes** (Home menu → Appearance…, or `Ctrl+,`):
+  - Switch between Dark, Light, and System color schemes and 6 built-in themes
+    (**Mote**, **System**, **Gold**, **Cobalt**, **Ember**, **Sage**) with
+    live preview.
+  - Optional user stylesheet at `~/.config/mote/style.css` (Windows:
+    `%LOCALAPPDATA%\mote\style.css`), with Edit (generates a starter template)
+    and live Reload buttons right in Appearance.
+
+### Changed
+
+- **Renamed the app from Jelly to Mote**, with a new application icon and
+  matching monochrome obsidian-and-porcelain theme palette.
+  - Binary, App ID, and release packages are now `mote` and
+    `io.github.joaotroxo.Mote`.
+  - Config and cache directories moved from `~/.config/jelly` /
+    `~/.cache/jelly` to `~/.config/mote` / `~/.cache/mote` (on Windows,
+    `%LOCALAPPDATA%\mote` and `%LOCALAPPDATA%\Microsoft\Windows\INetCache\mote`,
+    with the setup installed in `%LOCALAPPDATA%\io.github.joaotroxo.Mote`).
+    Existing `jelly` config and cache folders are moved automatically on first
+    launch so you stay signed in.
+  - Environment variables renamed from `JELLY_*` to `MOTE_*`
+    (`MOTE_MPV_LOG`, `MOTE_MPV_OPTIONS`, `MOTE_UPDATE_FEED`).
+  - **Upgrading from Jelly 0.7.1:** because the package ID and release filenames
+    changed, automatic in-place updates from `0.7.1` won't apply—install Mote
+    `0.8.0` directly (`install.sh` on Linux or `mote-windows-setup.exe` on
+    Windows) and remove the old Jelly install. Automatic updates resume from
+    `0.8.0` onward.
 
 ## [0.7.1] - 2026-12-08
 
@@ -290,7 +322,8 @@ The first release.
 - Releases for Linux (a tarball that uses the system's GTK, libadwaita and
   libmpv) and Windows (a folder that runs without installing anything).
 
-[Unreleased]: https://github.com/JoaoTRoxo/jelly/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/JoaoTRoxo/mote/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/JoaoTRoxo/mote/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/JoaoTRoxo/jelly/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/JoaoTRoxo/jelly/compare/v0.6.4...v0.7.0
 [0.6.4]: https://github.com/JoaoTRoxo/jelly/compare/v0.6.3...v0.6.4

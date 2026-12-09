@@ -1,6 +1,6 @@
 ## What changes, and why
 
-<!-- What's different for someone using or working on Jelly, and why. -->
+<!-- What's different for someone using or working on Mote, and why. -->
 
 Closes #<!-- the issue, or "Refs #" when this only does part of it -->
 

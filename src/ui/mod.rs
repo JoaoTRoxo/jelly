@@ -8,6 +8,7 @@ pub mod login;
 pub mod news;
 pub mod player;
 pub mod request;
+pub mod theme;
 
 use crate::{api, session};
 use adw::prelude::*;
@@ -64,6 +65,7 @@ impl Ctx {
                 tabs.select("discover");
             }
         });
+        ctx.add_shortcut("appearance", &["<Control>comma"], theme::show);
         ctx
     }
 

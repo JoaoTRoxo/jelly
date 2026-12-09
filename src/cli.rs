@@ -9,7 +9,7 @@ use std::io::Write;
 use std::rc::Rc;
 
 pub const USAGE: &str = "\
-Usage: jelly [COMMAND]
+Usage: mote [COMMAND]
 
 Without a command, opens the window. Commands:
 
@@ -25,7 +25,7 @@ Without a command, opens the window. Commands:
                      the library yet, and how its download is going
   completions SHELL  Print the completion script for bash, zsh or fish
   help               Show this
-  version            Show Jelly's version
+  version            Show Mote's version
 
 search and list print 'description<TAB>ID' lines, or JSON with --json.
 continue, play and open use the open window, if there is one.
@@ -119,7 +119,7 @@ pub fn print(command: &Command) -> Option<glib::ExitCode> {
             Ok(())
         }
         Command::Version => {
-            let _ = writeln!(std::io::stdout(), "jelly {}", env!("CARGO_PKG_VERSION"));
+            let _ = writeln!(std::io::stdout(), "mote {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
         Command::Completions(shell) => {
@@ -146,7 +146,7 @@ pub fn print(command: &Command) -> Option<glib::ExitCode> {
     Some(match result {
         Ok(()) => glib::ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("jelly: {e}");
+            eprintln!("mote: {e}");
             glib::ExitCode::FAILURE
         }
     })
@@ -155,7 +155,7 @@ pub fn print(command: &Command) -> Option<glib::ExitCode> {
 /// A client with the app's saved sign-in
 pub fn client() -> Result<api::Client, String> {
     let s =
-        session::load().ok_or_else(|| "Not signed in: open Jelly and sign in first".to_string())?;
+        session::load().ok_or_else(|| "Not signed in: open Mote and sign in first".to_string())?;
     Ok(api::Client::new(&s.server, &session::device_id()).signed_in(&s.token, &s.user_id))
 }
 

@@ -1,13 +1,13 @@
 //! Development only (the `screenshot` feature; see tools/screenshot.sh):
-//! JELLY_SHOT=out.png renders the window to a PNG after JELLY_SHOT_DELAY ms,
-//! then quits. At that point JELLY_SHOT_ACTION activates a window action (e.g.
-//! "search") and JELLY_SHOT_TYPE types into the search entry; a moment later
-//! (JELLY_SHOT_SETTLE ms) JELLY_SHOT_CLICK clicks the button with that label
+//! MOTE_SHOT=out.png renders the window to a PNG after MOTE_SHOT_DELAY ms,
+//! then quits. At that point MOTE_SHOT_ACTION activates a window action (e.g.
+//! "search") and MOTE_SHOT_TYPE types into the search entry; a moment later
+//! (MOTE_SHOT_SETTLE ms) MOTE_SHOT_CLICK clicks the button with that label
 //! or tooltip ("text#n" for the nth),
-//! JELLY_SHOT_SCROLL scrolls the page that many pixels, JELLY_SHOT_HOVER
+//! MOTE_SHOT_SCROLL scrolls the page that many pixels, MOTE_SHOT_HOVER
 //! (comma-separated CSS classes, "class#n" for the nth) puts widgets in
-//! :hover, and JELLY_SHOT_NO_ANIM turns animations off. The picture is taken
-//! JELLY_SHOT_WAIT ms after that.
+//! :hover, and MOTE_SHOT_NO_ANIM turns animations off. The picture is taken
+//! MOTE_SHOT_WAIT ms after that.
 
 use adw::prelude::*;
 use gtk::{glib, gsk};
@@ -47,29 +47,29 @@ fn var(name: &str) -> Option<String> {
 }
 
 pub fn schedule(window: &adw::ApplicationWindow) {
-    let Some(out) = var("JELLY_SHOT") else { return };
-    let delay = var("JELLY_SHOT_DELAY")
+    let Some(out) = var("MOTE_SHOT") else { return };
+    let delay = var("MOTE_SHOT_DELAY")
         .and_then(|d| d.parse().ok())
         .unwrap_or(7000);
     let window = window.clone();
     glib::timeout_add_local_once(Duration::from_millis(delay), move || {
         // Before anything opens: on Broadway, animations don't run to the end
-        if var("JELLY_SHOT_NO_ANIM").is_some()
+        if var("MOTE_SHOT_NO_ANIM").is_some()
             && let Some(settings) = gtk::Settings::default()
         {
             settings.set_gtk_enable_animations(false);
         }
-        if let Some(action) = var("JELLY_SHOT_ACTION") {
+        if let Some(action) = var("MOTE_SHOT_ACTION") {
             let _ = WidgetExt::activate_action(&window, &format!("win.{action}"), None);
         }
-        let typed = var("JELLY_SHOT_TYPE");
+        let typed = var("MOTE_SHOT_TYPE");
         if let Some(text) = &typed {
             match in_window::<gtk::SearchEntry>(&window).first() {
                 Some(entry) => entry.set_text(text),
                 None => eprintln!("screenshot: no search entry on screen"),
             }
         }
-        let settle = var("JELLY_SHOT_SETTLE")
+        let settle = var("MOTE_SHOT_SETTLE")
             .and_then(|d| d.parse().ok())
             .unwrap_or(if typed.is_some() { 4000 } else { 0 });
         let (window, out) = (window.clone(), out.clone());
@@ -80,7 +80,7 @@ pub fn schedule(window: &adw::ApplicationWindow) {
 /// Click, scroll and hover as asked, then take the picture
 fn act(window: &adw::ApplicationWindow, out: String) {
     let window = window.clone();
-    if let Some(spec) = var("JELLY_SHOT_CLICK") {
+    if let Some(spec) = var("MOTE_SHOT_CLICK") {
         // A button's label or tooltip; "text#n" for the nth with it
         let (text, n) = spec
             .rsplit_once('#')
@@ -98,7 +98,7 @@ fn act(window: &adw::ApplicationWindow, out: String) {
             None => eprintln!("screenshot: no “{spec}” button on screen"),
         }
     }
-    if let Some(y) = var("JELLY_SHOT_SCROLL").and_then(|y| y.parse::<f64>().ok()) {
+    if let Some(y) = var("MOTE_SHOT_SCROLL").and_then(|y| y.parse::<f64>().ok()) {
         let found = in_window::<gtk::ScrolledWindow>(&window);
         if let Some(adjustment) = found
             .iter()
@@ -108,7 +108,7 @@ fn act(window: &adw::ApplicationWindow, out: String) {
             adjustment.set_value(y);
         }
     }
-    for spec in var("JELLY_SHOT_HOVER")
+    for spec in var("MOTE_SHOT_HOVER")
         .unwrap_or_default()
         .split(',')
         .filter(|s| !s.is_empty())
@@ -124,7 +124,7 @@ fn act(window: &adw::ApplicationWindow, out: String) {
         }
     }
     // Give styles and layout a moment to follow
-    let wait = var("JELLY_SHOT_WAIT")
+    let wait = var("MOTE_SHOT_WAIT")
         .and_then(|d| d.parse().ok())
         .unwrap_or(800);
     glib::timeout_add_local_once(Duration::from_millis(wait), move || {
