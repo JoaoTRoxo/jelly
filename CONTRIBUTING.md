@@ -130,8 +130,8 @@ each:
   vX.Y.Z` writes that release's manifest, which builds its tag, to
   `target/flathub`, for a pull request to Flathub's
   `io.github.joaotroxo.Mote` repository.
-- **The AUR** (`packaging/aur`): `mote-jellyfin`, built from the source, and
-  `mote-jellyfin-bin`, from the release's tarball. (The AUR's `mote` is
+- **The AUR** (`packaging/aur`): `mote-player`, built from the source, and
+  `mote-player-bin`, from the release's tarball. (The AUR's `mote` is
   another program.) `tools/aur.sh vX.Y.Z` makes them for a release in
   `target/aur`, where `makepkg` tries them; the Release workflow publishes
   them with `tools/aur.sh vX.Y.Z publish` once the repository has an

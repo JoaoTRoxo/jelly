@@ -1,11 +1,11 @@
 #!/bin/sh
-# Make the AUR's mote-jellyfin (built from source) and mote-jellyfin-bin (the
+# Make the AUR's mote-player (built from source) and mote-player-bin (the
 # release's tarball) for a release: packaging/aur's PKGBUILDs with its
 # version and checksums, and their .SRCINFO, in target/aur/PACKAGE. Needs
 # makepkg (Arch). With `publish`, they go to the AUR, which needs an AUR
 # account with your SSH key (GIT_SSH_COMMAND picks another key).
 #
-#   tools/aur.sh v0.8.1           # then try one: cd target/aur/mote-jellyfin-bin && makepkg
+#   tools/aur.sh v0.8.1           # then try one: cd target/aur/mote-player-bin && makepkg
 #   tools/aur.sh v0.8.1 publish
 #
 # The AUR's "mote" is another program (a text editor), hence the names.
@@ -25,7 +25,7 @@ bin_sum=$(curl -sSfL "$url/releases/download/$tag/SHA256SUMS" | awk -v f="$tarba
 [ -n "$bin_sum" ] || fail "$tag's SHA256SUMS has no $tarball"
 src_sum=$(curl -sSfL "$url/archive/refs/tags/$tag.tar.gz" | sha256sum | cut -d' ' -f1)
 
-for pkg in mote-jellyfin mote-jellyfin-bin; do
+for pkg in mote-player mote-player-bin; do
     case $pkg in
         *-bin) sum=$bin_sum ;;
         *) sum=$src_sum ;;
