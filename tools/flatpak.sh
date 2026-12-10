@@ -11,7 +11,10 @@
 #                                    # that release, in target/flathub
 #
 # packaging/flatpak/cargo-sources.json lists the crates in Cargo.lock for the
-# offline build: regenerate it whenever Cargo.lock changes.
+# offline build: regenerate it whenever Cargo.lock changes. Built here, the
+# repo's lint reports appstream-external-screenshot-url and
+# appstream-remote-icon-not-mirrored: its catalogue has the media as paths
+# under media_baseurl, where the linter looks for whole dl.flathub.org URLs.
 set -eu
 cd "$(dirname "$0")/.."
 id=io.github.joaotroxo.Mote
@@ -63,10 +66,18 @@ build() {
         -e OWNER="$(id -u):$(id -g)" -e MANIFEST="/src/$dir/$id.yml" -e ID="$id" \
         "$image" sh -euc '
             trap "chown -R \"\$OWNER\" /src/target/flatpak" EXIT
+            # The last build'"'"'s git mirrors are yours, not root'"'"'s
+            git config --global --add safe.directory "*"
+            # Screenshots mirrored as Flathub'"'"'s builders do, for the linter
             flatpak-builder --force-clean --disable-rofiles-fuse --ccache \
                 --install-deps-from=flathub --state-dir=state --repo=repo \
+                --mirror-screenshots-url=https://dl.flathub.org/media \
                 build "$MANIFEST"
             flatpak build-bundle repo mote.flatpak "$ID"
+            # It starts, with every library it needs in the sandbox
+            flatpak install -y --noninteractive --reinstall --bundle mote.flatpak
+            flatpak run --command=sh "$ID" -c "! ldd /app/bin/mote | grep \"not found\""
+            flatpak run "$ID" --version
             flatpak-builder-lint manifest "$MANIFEST" || true
             flatpak-builder-lint repo repo || true
         '
