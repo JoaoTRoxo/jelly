@@ -99,7 +99,9 @@ the app and try it; say in the pull request what you tried, and on what
    description is what Mote's What's New shows after the update: a short
    line for each change, saying only what was done ("Memory usage
    improved"), in a `<ul>` under `<p>New</p>` and under `<p>Adjustments</p>`.
-   `tools/release-check.sh vX.Y.Z` checks they agree.
+   `tools/release-check.sh vX.Y.Z` checks they agree. If `Cargo.lock`
+   changed since the last release, also run `tools/flatpak.sh sources` (see
+   Packages below); the check fails otherwise.
 2. After it's merged, tag that commit on `main` with an annotated tag, and
    push it:
 
@@ -114,6 +116,30 @@ the app and try it; say in the pull request what you tried, and on what
    with their SHA-256 checksums and the changelog's notes. Installed copies
    of Mote then update to it. Running the workflow by hand builds the packages
    without publishing.
+
+## Packages
+
+What else packages Mote lives in `packaging`, with a script in `tools` for
+each:
+
+- **Flathub** (`packaging/flatpak`): `tools/flatpak.sh` builds the Flatpak
+  from the checkout in Flathub's builder image (with Docker) and runs
+  Flathub's linter. The build is offline, from the crates listed in
+  `cargo-sources.json`: `tools/flatpak.sh sources` regenerates it from
+  `Cargo.lock` (it needs `uv`). After a release, `tools/flatpak.sh flathub
+  vX.Y.Z` writes that release's manifest, which builds its tag, to
+  `target/flathub`, for a pull request to Flathub's
+  `io.github.joaotroxo.Mote` repository.
+- **The AUR** (`packaging/aur`): `mote-jellyfin`, built from the source, and
+  `mote-jellyfin-bin`, from the release's tarball. (The AUR's `mote` is
+  another program.) `tools/aur.sh vX.Y.Z` makes them for a release in
+  `target/aur`, where `makepkg` tries them; the Release workflow publishes
+  them with `tools/aur.sh vX.Y.Z publish` once the repository has an
+  `AUR_SSH_KEY` secret.
+- **WinGet** (`JoaoTRoxo.Mote`, the Windows setup): `tools/winget.sh vX.Y.Z`
+  writes a release's manifests in winget-pkgs' layout. The Release workflow
+  sends each release to winget-pkgs with wingetcreate once the repository
+  has a `WINGET_TOKEN` secret.
 
 ## License
 

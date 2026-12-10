@@ -24,6 +24,18 @@ grep -q "^## \[$version\] - [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}$" CHANGELOG.md \
     || fail "CHANGELOG.md has no '## [$version] - YYYY-MM-DD' section"
 grep -q "<release version=\"$version\" date=\"[0-9-]*\"" data/io.github.joaotroxo.Mote.metainfo.xml \
     || fail "data/io.github.joaotroxo.Mote.metainfo.xml has no release $version"
+# The Flatpak builds offline, with only the crates in cargo-sources.json
+vendored=$(grep -o '"dest": "cargo/vendor/[^"]*"' packaging/flatpak/cargo-sources.json \
+    | sed 's|.*/||; s|"$||')
+for crate in $(awk '
+    /^\[\[package\]\]$/ { name = ""; version = "" }
+    /^name = / { name = $3 }
+    /^version = / { version = $3 }
+    /^source = "registry\+/ { gsub(/"/, "", name); gsub(/"/, "", version); print name "-" version }
+' Cargo.lock); do
+    echo "$vendored" | grep -qxF "$crate" \
+        || fail "packaging/flatpak/cargo-sources.json has no $crate: run tools/flatpak.sh sources"
+done
 # The section, without its heading and the blank lines around it
 awk -v heading="## [$version]" '
     index($0, heading) == 1 { inside = 1; next }

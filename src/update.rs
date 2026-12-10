@@ -4,7 +4,7 @@
 //! toast. On Linux, installed by install.sh, the toast offers to install the
 //! new release the same way (see tarball.rs). Anywhere else (the Windows zip,
 //! a distribution's package, a build of the source run in place), the toast
-//! only says there's one.
+//! only says there's one. A Flatpak is updated by Flatpak, so it doesn't ask.
 
 use crate::ui::Ctx;
 use adw::prelude::*;
@@ -34,6 +34,9 @@ enum Found {
 
 /// Look for a newer release, once, off the main thread
 pub fn check(ctx: &Rc<Ctx>) {
+    if in_flatpak() {
+        return;
+    }
     let ctx = Rc::downgrade(ctx);
     glib::spawn_future_local(async move {
         let found = gio::spawn_blocking(find).await.ok().flatten();
@@ -63,6 +66,11 @@ pub fn check(ctx: &Rc<Ctx>) {
         };
         ctx.toasts.add_toast(toast);
     });
+}
+
+/// Flatpak puts this file in every sandbox
+fn in_flatpak() -> bool {
+    cfg!(target_os = "linux") && std::path::Path::new("/.flatpak-info").exists()
 }
 
 fn find() -> Option<Found> {

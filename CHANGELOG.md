@@ -6,6 +6,12 @@ All notable changes to Mote (formerly Jelly) are recorded here. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- Packaging for Flathub, the AUR (`mote-jellyfin`, `mote-jellyfin-bin`) and
+  WinGet (`JoaoTRoxo.Mote`). The Flatpak leaves updates to Flatpak, so it
+  doesn't say when there's a new release.
+
 ### Changed
 
 - Appearance shows the stylesheet's path from your home folder
