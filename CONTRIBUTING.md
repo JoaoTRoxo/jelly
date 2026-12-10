@@ -130,14 +130,17 @@ the app and try it; say in the pull request what you tried, and on what
 What else packages Mote lives in `packaging`, with a script in `tools` for
 each:
 
-- **Flathub** (`packaging/flatpak`): `tools/flatpak.sh` builds the Flatpak
-  from the checkout in Flathub's builder image (with Docker) and runs
-  Flathub's linter. The build is offline, from the crates listed in
+- **Flatpak** (`packaging/flatpak`): `tools/flatpak.sh` builds it from the
+  checkout in Flathub's builder image (with Docker) and runs Flathub's
+  linter. The build is offline, from the crates listed in
   `cargo-sources.json`: `tools/flatpak.sh sources` regenerates it from
-  `Cargo.lock` (it needs `uv`). After a release, `tools/flatpak.sh flathub
-  vX.Y.Z` writes that release's manifest, which builds its tag, to
-  `target/flathub`, for a pull request to Flathub's
-  `io.github.joaotroxo.Mote` repository.
+  `Cargo.lock` (it needs `uv`). After each release, the
+  [Flatpak workflow](.github/workflows/flatpak.yml) builds it, signs it with
+  the `FLATPAK_GPG_KEY` secret (key `B3BF0979DBA0F989A83ED15B4F9D8DF39F7468FB`),
+  puts the bundle on the release and publishes Mote's Flatpak repository on
+  GitHub Pages, which installed copies update from. Running it by hand
+  publishes a release that's out already. Mote isn't on Flathub: its rules
+  don't take AI-written manifests.
 - **The AUR** (`packaging/aur`): `mote-player`, built from the source, and
   `mote-player-bin`, from the release's tarball. (The AUR's `mote` is
   another program.) `tools/aur.sh vX.Y.Z` makes them for a release in

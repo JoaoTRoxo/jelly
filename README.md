@@ -37,7 +37,14 @@ plays everything as it is, with [mpv](https://mpv.io).
 It installs for you alone and keeps Mote up to date. Windows warns the first
 time, as Mote isn't signed: choose More info, then Run anyway.
 
-**Linux**: download `mote-*-linux-x86_64.tar.gz` from the
+**Linux**: install the Flatpak, which works on any distribution and
+updates with your other Flatpaks:
+
+```sh
+flatpak install --user https://joaotroxo.github.io/mote/mote.flatpakref
+```
+
+Or download `mote-*-linux-x86_64.tar.gz` from the
 [latest release](https://github.com/JoaoTRoxo/mote/releases/latest), then:
 
 ```sh
@@ -45,7 +52,7 @@ tar -xzf mote-*-linux-x86_64.tar.gz
 mote-*-linux-x86_64/install.sh
 ```
 
-It needs GTK 4.16+, libadwaita 1.6+ and libmpv (`gtk4 libadwaita mpv` on
+The tarball needs GTK 4.16+, libadwaita 1.6+ and libmpv (`gtk4 libadwaita mpv` on
 Arch, `libgtk-4-1 libadwaita-1-0 libmpv2` on Debian 13 and Ubuntu 25.04+),
 and offers to update itself when there's a new release.
 
