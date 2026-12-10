@@ -35,7 +35,6 @@ fn main() -> glib::ExitCode {
     // downloaded applied before Mote starts
     #[cfg(windows)]
     velopack::VelopackApp::build().run();
-    session::migrate_from_jelly();
     #[cfg(windows)]
     if connect_output() && std::env::var_os("MOTE_MPV_LOG").is_none() {
         // SAFETY: no other thread is running yet to read the environment

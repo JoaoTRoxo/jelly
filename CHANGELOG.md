@@ -6,16 +6,23 @@ All notable changes to Mote (formerly Jelly) are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-10
+
 ### Added
 
-- Packaging for Flathub, the AUR (`mote-player`, `mote-player-bin`) and
-  WinGet (`JoaoTRoxo.Mote`). The Flatpak leaves updates to Flatpak, so it
-  doesn't say when there's a new release.
+- Packaging for Flathub, WinGet (`JoaoTRoxo.Mote`) and the AUR
+  (`mote-player`, `mote-player-bin`). The Flatpak leaves updates to
+  Flatpak, so it doesn't say when there's a new release.
 
 ### Changed
 
 - Appearance shows the stylesheet's path from your home folder
   (`~/.config/mote/style.css`).
+
+### Removed
+
+- Moving Jelly's settings and sign-in into Mote's folders, which 0.8.0 did
+  once. Coming straight from Jelly 0.7.1, sign in again.
 
 ## [0.8.0] - 2026-12-09
 
@@ -333,7 +340,8 @@ The first release.
 - Releases for Linux (a tarball that uses the system's GTK, libadwaita and
   libmpv) and Windows (a folder that runs without installing anything).
 
-[Unreleased]: https://github.com/JoaoTRoxo/mote/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/JoaoTRoxo/mote/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/JoaoTRoxo/mote/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/JoaoTRoxo/mote/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/JoaoTRoxo/jelly/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/JoaoTRoxo/jelly/compare/v0.6.4...v0.7.0
