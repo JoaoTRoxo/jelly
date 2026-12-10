@@ -67,8 +67,12 @@ jobs:
           printf '%s\n' "$GPG_KEY" | gpg --batch --quiet --import
           key=$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')
           sign=(--gpg-sign="$key" --gpg-homedir="$GNUPGHOME")
+          # The image has the SDK; updating it fails on GitHub's runners
+          # (rename across the image's layers), so only what's missing
+          flatpak install -y --noninteractive --no-related flathub \
+            org.freedesktop.Sdk.Extension.rust-stable//26.08
           flatpak-builder --disable-rofiles-fuse --force-clean --ccache \
-            --install-deps-from=flathub --state-dir=.flatpak-builder \
+            --state-dir=.flatpak-builder \
             --default-branch=stable "${sign[@]}" --repo=repo \
             build "src/packaging/flatpak/$ID.yml"
           # The app only, without its debug symbols
