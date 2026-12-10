@@ -1,7 +1,7 @@
 # Maintainer: Joao Roxo <184989212+JoaoTRoxo@users.noreply.github.com>
 # Kept in https://github.com/JoaoTRoxo/mote (packaging/aur): change it there.
 
-pkgname=mote-jellyfin
+pkgname=mote-player
 _name=mote
 pkgver=0.8.0
 pkgrel=1

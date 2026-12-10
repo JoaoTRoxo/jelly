@@ -1,7 +1,7 @@
 # Maintainer: Joao Roxo <184989212+JoaoTRoxo@users.noreply.github.com>
 # Kept in https://github.com/JoaoTRoxo/mote (packaging/aur): change it there.
 
-pkgname=mote-jellyfin-bin
+pkgname=mote-player-bin
 _name=mote
 pkgver=0.8.0
 pkgrel=1
@@ -10,9 +10,9 @@ arch=('x86_64')
 url='https://github.com/JoaoTRoxo/mote'
 license=('GPL-3.0-or-later')
 depends=('gcc-libs' 'glib2' 'glibc' 'gtk4' 'hicolor-icon-theme' 'libadwaita' 'mpv')
-provides=('mote-jellyfin')
+provides=('mote-player')
 # Both install /usr/bin/mote
-conflicts=('mote-jellyfin' 'mote')
+conflicts=('mote-player' 'mote')
 source=("$url/releases/download/v$pkgver/$_name-$pkgver-linux-x86_64.tar.gz")
 sha256sums=('0edc0352ac8d7a8176e1f5995c998f48fd34091891878430447e6f9b20adaa1c')
 

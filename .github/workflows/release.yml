@@ -98,7 +98,7 @@ jobs:
             $(cat "$RUNNER_TEMP/assets.txt") SHA256SUMS
           gh release edit "$TAG" --draft=false --latest
 
-  # The AUR's mote-jellyfin and mote-jellyfin-bin (tools/aur.sh), once the
+  # The AUR's mote-player and mote-player-bin (tools/aur.sh), once the
   # repository has an AUR_SSH_KEY secret: the private key of an AUR account
   # that maintains them
   aur:
