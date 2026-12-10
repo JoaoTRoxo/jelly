@@ -11,7 +11,7 @@ tag=${1:?which release? like v0.8.0}
 version=${tag#v}
 url=https://github.com/JoaoTRoxo/mote
 id=JoaoTRoxo.Mote
-schema=1.10.0
+schema=1.28.0
 fail() {
     echo "winget: $*" >&2
     exit 1
