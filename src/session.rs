@@ -130,26 +130,6 @@ pub fn config_dir() -> PathBuf {
     glib::user_config_dir().join("mote")
 }
 
-/// Temporary for 0.8.0: move old Jelly config and cache directories to Mote
-/// once so existing users stay signed in without leaving stale `jelly` folders
-/// behind. Remove after the transition.
-pub fn migrate_from_jelly() {
-    move_dir_if_needed(
-        &glib::user_config_dir().join("jelly"),
-        &glib::user_config_dir().join("mote"),
-    );
-    move_dir_if_needed(
-        &glib::user_cache_dir().join("jelly"),
-        &glib::user_cache_dir().join("mote"),
-    );
-}
-
-fn move_dir_if_needed(old: &std::path::Path, new: &std::path::Path) {
-    if !new.exists() && old.is_dir() {
-        let _ = fs::rename(old, new);
-    }
-}
-
 fn write_private(name: &str, contents: &[u8]) -> std::io::Result<()> {
     let dir = config_dir();
     let mut folder = fs::DirBuilder::new();
@@ -278,28 +258,5 @@ mod tests {
         assert_eq!(parsed.appearance, Appearance::default());
         assert_eq!(parsed.appearance.scheme, ColorScheme::Dark);
         assert_eq!(parsed.appearance.theme, Theme::Mote);
-    }
-
-    #[test]
-    fn migrates_old_directory_only_when_new_is_absent() {
-        let base =
-            std::env::temp_dir().join(format!("mote-migrate-test-{}", glib::uuid_string_random()));
-        let old = base.join("jelly");
-        let new = base.join("mote");
-        fs::create_dir_all(&old).unwrap();
-        fs::write(old.join("settings.json"), "{}").unwrap();
-
-        move_dir_if_needed(&old, &new);
-        assert!(!old.exists());
-        assert!(new.join("settings.json").is_file());
-
-        // If both exist, leave the new directory untouched
-        fs::create_dir_all(&old).unwrap();
-        fs::write(old.join("other.json"), "{}").unwrap();
-        move_dir_if_needed(&old, &new);
-        assert!(old.exists());
-        assert!(!new.join("other.json").exists());
-
-        let _ = fs::remove_dir_all(&base);
     }
 }

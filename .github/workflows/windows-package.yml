@@ -58,12 +58,7 @@ jobs:
           # needs at hand (none before the first release with updates)
           if ($env:GITHUB_REF -like "refs/tags/v*") {
             & $vpk download github --repoUrl "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY" --outputDir $out
-            if ($LASTEXITCODE) {
-              Write-Host "No release before to make a delta from"
-            } elseif (-not (Get-ChildItem $out -Filter "io.github.joaotroxo.Mote-*.nupkg" -ErrorAction SilentlyContinue)) {
-              Write-Host "Previous release used a different packId; starting a fresh feed"
-              Remove-Item -Recurse -Force $out
-            }
+            if ($LASTEXITCODE) { Write-Host "No release before to make a delta from" }
           }
           & $vpk pack --packId io.github.joaotroxo.Mote --packVersion $version --packTitle Mote `
             --packAuthors "Mote contributors" --icon data\windows\mote.ico --packDir target\windows\setup `
