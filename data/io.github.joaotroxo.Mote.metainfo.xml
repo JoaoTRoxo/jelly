@@ -40,6 +40,10 @@
       <image>https://raw.githubusercontent.com/JoaoTRoxo/mote/main/docs/screenshots/show.png</image>
       <caption>A show's episodes</caption>
     </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/JoaoTRoxo/mote/main/docs/screenshots/appearance.png</image>
+      <caption>Appearance, with its color schemes and themes</caption>
+    </screenshot>
   </screenshots>
 
   <launchable type="desktop-id">io.github.joaotroxo.Mote.desktop</launchable>

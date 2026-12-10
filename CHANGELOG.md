@@ -6,6 +6,11 @@ All notable changes to Mote (formerly Jelly) are recorded here. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- Appearance shows the stylesheet's path from your home folder
+  (`~/.config/mote/style.css`).
+
 ## [0.8.0] - 2026-12-09
 
 ### Added
