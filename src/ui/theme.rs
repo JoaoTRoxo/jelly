@@ -8,7 +8,7 @@ use adw::prelude::*;
 use gtk::{gdk, gio};
 use std::cell::{Cell, RefCell};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 const USER_CSS_TEMPLATE: &str = "\
@@ -265,7 +265,7 @@ fn theme_row() -> adw::ActionRow {
 }
 
 fn custom_css_row(ctx: &Rc<Ctx>) -> adw::ActionRow {
-    let subtitle = custom_css_path().display().to_string();
+    let subtitle = from_home(&custom_css_path(), &gtk::glib::home_dir());
     let row = adw::ActionRow::builder()
         .title("User Stylesheet")
         .subtitle(subtitle)
@@ -300,6 +300,16 @@ fn custom_css_row(ctx: &Rc<Ctx>) -> adw::ActionRow {
     actions.append(&reload);
     row.add_suffix(&actions);
     row
+}
+
+/// A path as people write it: ~/.config/mote/style.css (on Unix)
+fn from_home(path: &Path, home: &Path) -> String {
+    match path.strip_prefix(home) {
+        Ok(rest) if cfg!(unix) && !home.as_os_str().is_empty() => {
+            format!("~/{}", rest.display())
+        }
+        _ => path.display().to_string(),
+    }
 }
 
 fn theme_label(theme: Theme) -> &'static str {
@@ -429,6 +439,20 @@ pub fn palette_css(theme: Theme, dark: bool) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn paths_in_the_home_folder_start_with_a_tilde() {
+        let home = Path::new("/home/you");
+        assert_eq!(
+            from_home(Path::new("/home/you/.config/mote/style.css"), home),
+            "~/.config/mote/style.css"
+        );
+        assert_eq!(
+            from_home(Path::new("/etc/mote/style.css"), home),
+            "/etc/mote/style.css"
+        );
+    }
 
     #[test]
     fn system_theme_leaves_libadwaita_untouched() {
