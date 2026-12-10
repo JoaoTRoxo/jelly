@@ -1,6 +1,6 @@
-# Mote as a Flatpak, built from the checkout it's in (tools/flatpak.sh).
-# `tools/flatpak.sh flathub vX.Y.Z` makes the Flathub manifest from it, which
-# builds that release's tag. libmpv and what it needs are built here, as the
+# Mote as a Flatpak, built from the checkout it's in: by tools/flatpak.sh,
+# and for each release by the Flatpak workflow, which publishes it in Mote's
+# Flatpak repository. libmpv and what it needs are built here, as the
 # runtime has none of them; their versions follow Celluloid's Flathub manifest.
 app-id: io.github.joaotroxo.Mote
 runtime: org.gnome.Platform

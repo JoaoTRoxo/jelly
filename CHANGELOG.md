@@ -6,6 +6,12 @@ All notable changes to Mote (formerly Jelly) are recorded here. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- A Flatpak, from Mote's own repository: `flatpak install --user
+  https://joaotroxo.github.io/mote/mote.flatpakref`, or the `.flatpak` file
+  on each release.
+
 ## [0.8.1] - 2026-12-10
 
 ### Added

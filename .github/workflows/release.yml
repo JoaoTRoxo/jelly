@@ -1,7 +1,8 @@
 # Pushing a vX.Y.Z tag publishes that release: once its version agrees
 # everywhere and the checks pass, the Linux tarball, the Windows zip and the
 # Windows setup with its update packages (which installed copies update
-# from) are built, checksummed and published with CHANGELOG.md's notes. Running it by
+# from) are built, checksummed and published with CHANGELOG.md's notes;
+# then the Flatpak (flatpak.yml). Running it by
 # hand builds the packages without publishing anything.
 name: Release
 
@@ -97,6 +98,21 @@ jobs:
             --title "Mote ${TAG#v}" --notes-file notes.md \
             $(cat "$RUNNER_TEMP/assets.txt") SHA256SUMS
           gh release edit "$TAG" --draft=false --latest
+
+  # The Flatpak, on the release and in Mote's Flatpak repository
+  flatpak:
+    name: Flatpak
+    if: github.event_name == 'push'
+    needs: publish
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/flatpak.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      FLATPAK_GPG_KEY: ${{ secrets.FLATPAK_GPG_KEY }}
 
   # The AUR's mote-player and mote-player-bin (tools/aur.sh), once the
   # repository has an AUR_SSH_KEY secret: the private key of an AUR account

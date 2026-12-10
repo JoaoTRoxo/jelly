@@ -5,10 +5,8 @@
 # `flatpak install --user target/flatpak/mote.flatpak`. `docker volume rm
 # mote-flatpak-runtimes` frees the space its runtimes take.
 #
-#   tools/flatpak.sh                 # build and lint
-#   tools/flatpak.sh sources         # regenerate cargo-sources.json (uv)
-#   tools/flatpak.sh flathub v0.8.1  # the Flathub repository's files for
-#                                    # that release, in target/flathub
+#   tools/flatpak.sh            # build and lint
+#   tools/flatpak.sh sources    # regenerate cargo-sources.json (uv)
 #
 # packaging/flatpak/cargo-sources.json lists the crates in Cargo.lock for the
 # offline build: regenerate it whenever Cargo.lock changes. Built here, the
@@ -27,34 +25,6 @@ sources() {
     curl -sSfL -o target/flatpak-tools/flatpak-cargo-generator.py "$generator"
     uv run --quiet --script target/flatpak-tools/flatpak-cargo-generator.py \
         Cargo.lock -o $dir/cargo-sources.json
-}
-
-# The release's manifest, building Mote from its tag instead of a checkout
-flathub() {
-    tag=$1
-    commit=$(git rev-parse "$tag^{commit}")
-    rm -rf target/flathub
-    mkdir -p target/flathub
-    git show "$tag:$dir/cargo-sources.json" > target/flathub/cargo-sources.json
-    git show "$tag:$dir/$id.yml" | awk -v tag="$tag" -v commit="$commit" '
-        NR == 1 {
-            print "# Made from packaging/flatpak in https://github.com/JoaoTRoxo/mote"
-            print "# by tools/flatpak.sh: change it there."
-        }
-        !body && /^#/ { next }
-        { body = 1 }
-        /# MOTE-SOURCE/ {
-            print "      - type: git"
-            print "        url: https://github.com/JoaoTRoxo/mote.git"
-            print "        tag: " tag
-            print "        commit: " commit
-            skip = 1
-            next
-        }
-        skip && /^      - cargo-sources.json$/ { skip = 0 }
-        !skip
-    ' > target/flathub/$id.yml
-    echo target/flathub
 }
 
 build() {
@@ -87,6 +57,5 @@ build() {
 case ${1:-build} in
     build) build ;;
     sources) sources ;;
-    flathub) flathub "${2:?flathub needs a tag, like v0.8.1}" ;;
-    *) echo "usage: tools/flatpak.sh [build | sources | flathub TAG]" >&2; exit 2 ;;
+    *) echo "usage: tools/flatpak.sh [build | sources]" >&2; exit 2 ;;
 esac

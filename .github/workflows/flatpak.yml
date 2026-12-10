@@ -1,0 +1,182 @@
+# A release's Flatpak, built in Flathub's builder image and signed with
+# FLATPAK_GPG_KEY: mote-X.Y.Z-linux-x86_64.flatpak goes on the release, and
+# Mote's Flatpak repository on GitHub Pages (https://joaotroxo.github.io/mote)
+# moves to it, so installed copies update. Release runs it after publishing;
+# running it by hand publishes a release that's out already.
+name: Flatpak
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      FLATPAK_GPG_KEY:
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release, like v0.8.1
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flatpak-pages
+  cancel-in-progress: false
+
+env:
+  ID: io.github.joaotroxo.Mote
+  SITE: https://joaotroxo.github.io/mote
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    timeout-minutes: 90
+    steps:
+      # In src: the manifest builds the folder it's in, and the build's own
+      # files stay out of it
+      - name: Check out the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          path: src
+      # libmpv and what it needs take most of the time
+      - name: Reuse what the last build built
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .flatpak-builder
+          key: flatpak-${{ hashFiles('src/packaging/flatpak/*.yml') }}-${{ inputs.tag }}
+          restore-keys: flatpak-${{ hashFiles('src/packaging/flatpak/*.yml') }}-
+      - name: Build and sign it
+        env:
+          GPG_KEY: ${{ secrets.FLATPAK_GPG_KEY }}
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          git config --global --add safe.directory "*"
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -p "$GNUPGHOME"
+          chmod 700 "$GNUPGHOME"
+          printf '%s\n' "$GPG_KEY" | gpg --batch --quiet --import
+          key=$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')
+          sign=(--gpg-sign="$key" --gpg-homedir="$GNUPGHOME")
+          flatpak-builder --disable-rofiles-fuse --force-clean --ccache \
+            --install-deps-from=flathub --state-dir=.flatpak-builder \
+            --default-branch=stable "${sign[@]}" --repo=repo \
+            build "src/packaging/flatpak/$ID.yml"
+          # The app only, without its debug symbols
+          debug="runtime/$ID.Debug/x86_64/stable"
+          if ostree --repo=repo refs | grep -qxF "$debug"; then
+            ostree --repo=repo refs --delete "$debug"
+          fi
+          flatpak build-update-repo --prune "${sign[@]}" repo
+          gpg --batch --export "$key" > mote.gpg
+          bundle=mote-${TAG#v}-linux-x86_64.flatpak
+          flatpak build-bundle "${sign[@]}" --gpg-keys=mote.gpg \
+            --repo-url="$SITE/repo/" \
+            --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            repo "$bundle" "$ID" stable
+          echo "BUNDLE=$bundle" >> "$GITHUB_ENV"
+          echo "KEY=$(base64 -w 0 mote.gpg)" >> "$GITHUB_ENV"
+      - name: Install it and check it starts
+        run: |
+          flatpak install -y --noninteractive --bundle "$BUNDLE"
+          flatpak run --command=sh "$ID" -c '! ldd /app/bin/mote | grep "not found"'
+          flatpak run "$ID" --version
+      - name: Make the site
+        run: |
+          mkdir site
+          mv repo site/repo
+          cat > site/mote.flatpakref <<EOF
+          [Flatpak Ref]
+          Title=Mote
+          Name=$ID
+          Branch=stable
+          Url=$SITE/repo/
+          SuggestRemoteName=mote
+          Homepage=https://github.com/JoaoTRoxo/mote
+          Icon=https://raw.githubusercontent.com/JoaoTRoxo/mote/main/data/$ID.svg
+          RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo
+          IsRuntime=false
+          GPGKey=$KEY
+          EOF
+          cat > site/mote.flatpakrepo <<EOF
+          [Flatpak Repo]
+          Title=Mote
+          Url=$SITE/repo/
+          Homepage=https://github.com/JoaoTRoxo/mote
+          Comment=Mote's own Flatpak repository
+          Icon=https://raw.githubusercontent.com/JoaoTRoxo/mote/main/data/$ID.svg
+          GPGKey=$KEY
+          EOF
+          cat > site/index.html <<EOF
+          <!doctype html>
+          <html lang="en">
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Mote</title>
+          <style>
+            :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+            body { max-width: 40rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
+            code { font-size: 0.95em; }
+          </style>
+          <h1>Mote</h1>
+          <p>Mote's Flatpak repository. To install Mote from it:</p>
+          <pre><code>flatpak install --user $SITE/mote.flatpakref</code></pre>
+          <p>The rest is on <a href="https://github.com/JoaoTRoxo/mote">GitHub</a>.</p>
+          </html>
+          EOF
+          ls -la site site/repo
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+      - name: Upload the bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flatpak-bundle
+          path: ${{ env.BUNDLE }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Download the bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flatpak-bundle
+      - name: Put it on the release, with its checksum in SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          bundle=mote-${TAG#v}-linux-x86_64.flatpak
+          gh release upload "$TAG" "$bundle" --clobber
+          gh release download "$TAG" --pattern SHA256SUMS
+          grep -v " $bundle\$" SHA256SUMS > sums || true
+          sha256sum "$bundle" >> sums
+          mv sums SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "$TAG" SHA256SUMS --clobber
+      - name: Publish the repository
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
