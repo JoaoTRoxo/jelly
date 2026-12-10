@@ -97,3 +97,67 @@ jobs:
             --title "Mote ${TAG#v}" --notes-file notes.md \
             $(cat "$RUNNER_TEMP/assets.txt") SHA256SUMS
           gh release edit "$TAG" --draft=false --latest
+
+  # The AUR's mote-jellyfin and mote-jellyfin-bin (tools/aur.sh), once the
+  # repository has an AUR_SSH_KEY secret: the private key of an AUR account
+  # that maintains them
+  aur:
+    name: AUR
+    if: github.event_name == 'push'
+    needs: publish
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    timeout-minutes: 10
+    env:
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+    steps:
+      - name: Check out source
+        if: env.AUR_SSH_KEY != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Update the AUR packages
+        if: env.AUR_SSH_KEY != ''
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          pacman -Syu --noconfirm --needed git openssh
+          # makepkg doesn't run as root
+          useradd -m builder
+          install -d -m 700 -o builder /home/builder/.ssh
+          printf '%s\n' "$AUR_SSH_KEY" > /home/builder/.ssh/aur
+          # AUR's published host key
+          echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' \
+            > /home/builder/.ssh/known_hosts
+          chown -R builder /home/builder/.ssh "$PWD"
+          chmod 600 /home/builder/.ssh/aur
+          su builder -c "git config --global user.name 'Joao Roxo' &&
+            git config --global user.email '184989212+JoaoTRoxo@users.noreply.github.com' &&
+            GIT_SSH_COMMAND='ssh -i /home/builder/.ssh/aur' tools/aur.sh '$TAG' publish"
+
+  # The WinGet package JoaoTRoxo.Mote, once the repository has a WINGET_TOKEN
+  # secret: a classic token with public_repo, for the pull request to
+  # microsoft/winget-pkgs (from that account's fork)
+  winget:
+    name: WinGet
+    if: github.event_name == 'push'
+    needs: publish
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+    steps:
+      - name: Send the release to winget-pkgs
+        if: env.WINGET_CREATE_GITHUB_TOKEN != ''
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $wingetcreate = "https://github.com/microsoft/winget-create/releases/download/v1.28.1.0/wingetcreate.exe"
+          Invoke-WebRequest $wingetcreate -OutFile wingetcreate.exe
+          if ((Get-FileHash wingetcreate.exe).Hash -ne "63D980BA79E97042395BD6EB5992C2DB9E01E9E7A8A22958A95C288F27310413") {
+            throw "wingetcreate.exe isn't the one expected"
+          }
+          $release = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases"
+          .\wingetcreate.exe update JoaoTRoxo.Mote --version $env:TAG.TrimStart("v") `
+            --urls "$release/download/$env:TAG/mote-windows-setup.exe" `
+            --release-notes-url "$release/tag/$env:TAG" `
+            --release-date (Get-Date -Format yyyy-MM-dd) --submit --no-open
+          if ($LASTEXITCODE) { throw "wingetcreate failed" }
