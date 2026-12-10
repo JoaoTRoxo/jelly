@@ -10,7 +10,15 @@ instead, privately.
 
 You need Rust (the version in `rust-toolchain.toml`, which rustup installs by
 itself), and GTK 4.16+, libadwaita 1.6+ and libmpv with their development
-files: see the [README](README.md#linux) for the packages.
+files:
+
+```sh
+sudo pacman -S rust gtk4 libadwaita mpv                            # Arch
+sudo apt install cargo libgtk-4-dev libadwaita-1-dev libmpv-dev    # Debian, Ubuntu
+```
+
+`./install.sh` builds Mote and installs it for you (`PREFIX=DIR` elsewhere),
+like a release's tarball does. To work on it:
 
 ```sh
 cargo run                      # the app
